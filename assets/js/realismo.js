@@ -7,6 +7,8 @@
    (tools/realismo-bake.js).
    ===================================================================== */
 import * as THREE from "three";
+import { TessellateModifier } from "three/addons/modifiers/TessellateModifier.js";
+import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 
 /* ---------------------------------------------------------- ruído */
 function mulberry(a) { return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -191,7 +193,8 @@ function texturesFor(recipe, ppm, N, seed = 1) {
   const F = new Field(N), r = mulberry(seed * 977 + bucket);
   const out = RECIPES[recipe](F, Math.pow(2, bucket / 2), r);
   const tex = F.toTextures(out.strength, { color: out.color !== false });
-  const res = { ...tex, params: out.params };
+  let hmax = 1e-6; for (let i = 0; i < F.h.length; i++) if (F.h[i] > hmax) hmax = F.h[i];
+  const res = { ...tex, params: out.params, heights: F.h, hmax, N };
   cache.set(key, res);
   return res;
 }
@@ -223,7 +226,33 @@ function boxUV(mesh, tile) {
 
 /* troca o material por um MeshPhysicalMaterial com detalhe realista */
 const BIG = new Set(["rice", "panko", "fish", "broth"]);
-export function realMaterial(mesh, recipe, { N: Nmax = 1024 } = {}) {
+/* relevo de verdade na geometria (arroz, empanado): subdivide e desloca pelo mesmo
+   campo de altura da textura, sem abrir rachaduras entre faces vizinhas */
+const DISP = { rice: [0.0012, 0.0016] }; // [amplitude m, aresta máx. m]
+function displace(mesh, t, amp, edge) {
+  let g = mesh.geometry; if (!g.attributes.uv) return;
+  // orçamento: no máximo ~22 mil triângulos por peça (arquivo leve para o celular)
+  let area = 0; { const ng = g.index ? g.toNonIndexed() : g, p = ng.attributes.position, a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+    for (let i = 0; i < p.count; i += 3) { a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, i + 1); c.fromBufferAttribute(p, i + 2); area += b.sub(a).cross(c.sub(a)).length() / 2; } }
+  edge = Math.max(edge, Math.sqrt((8 * area) / 15000));
+  g = new TessellateModifier(edge, 4).modify(g.index ? g.toNonIndexed() : g);
+  const pos = g.attributes.position, uv = g.attributes.uv, n = pos.count;
+  const key = (i) => `${pos.getX(i).toFixed(5)},${pos.getY(i).toFixed(5)},${pos.getZ(i).toFixed(5)}`;
+  const tmp = new THREE.BufferGeometry(); tmp.setAttribute("position", pos.clone()); tmp.computeVertexNormals(); // normais por face
+  const acc = new Map(), fn = tmp.attributes.normal;
+  for (let i = 0; i < n; i++) { const k = key(i); let a = acc.get(k); if (!a) acc.set(k, (a = { n: new THREE.Vector3(), h: null })); a.n.x += fn.getX(i); a.n.y += fn.getY(i); a.n.z += fn.getZ(i);
+    if (a.h === null) { const N = t.N, x = ((Math.floor(uv.getX(i) * N) % N) + N) % N, y = ((Math.floor((1 - uv.getY(i)) * N) % N) + N) % N; a.h = t.heights[y * N + x] / t.hmax - 0.5; } }
+  for (let i = 0; i < n; i++) { const a = acc.get(key(i)); const d = a.n.clone().normalize().multiplyScalar(a.h * amp); pos.setXYZ(i, pos.getX(i) + d.x, pos.getY(i) + d.y, pos.getZ(i) + d.z); }
+  // normais suaves depois do deslocamento
+  const tmp2 = new THREE.BufferGeometry(); tmp2.setAttribute("position", pos.clone()); tmp2.computeVertexNormals();
+  const acc2 = new Map(), fn2 = tmp2.attributes.normal;
+  for (let i = 0; i < n; i++) { const k = key(i); let v = acc2.get(k); if (!v) acc2.set(k, (v = new THREE.Vector3())); v.x += fn2.getX(i); v.y += fn2.getY(i); v.z += fn2.getZ(i); }
+  const nrm = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const v = acc2.get(key(i)).clone().normalize(); nrm[i * 3] = v.x; nrm[i * 3 + 1] = v.y; nrm[i * 3 + 2] = v.z; }
+  g.setAttribute("normal", new THREE.BufferAttribute(nrm, 3)); g.deleteAttribute("tangent");
+  mesh.geometry = mergeVertices(g, 1e-6); // indexa: arquivo bem menor
+}
+
+export function realMaterial(mesh, recipe, { N: Nmax = 1024, relevo = false } = {}) {
   const N = BIG.has(recipe) ? Nmax : Math.min(512, Nmax);
   const old = mesh.material;
   if (!old || Array.isArray(old)) return;
@@ -237,6 +266,7 @@ export function realMaterial(mesh, recipe, { N: Nmax = 1024 } = {}) {
   else d = texelDensity(mesh, N);
   if (!d || !RECIPES[recipe]) { Object.assign(p, { clearcoat: 0.3, clearcoatRoughness: 0.3 }); mesh.material = p; return p; }
   const t = texturesFor(recipe, d.ppm, N);
+  if (relevo && DISP[recipe] && !keepArt) displace(mesh, t, ...DISP[recipe]);
   p.normalMap = t.normalMap; p.normalScale = new THREE.Vector2(1, 1);
   p.roughnessMap = t.roughnessMap;
   // a cor procedural só entra quando o material não tinha arte própria (ou é arroz/panko, que redesenhamos)

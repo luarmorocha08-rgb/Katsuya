@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Painel Katsuya</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#101010">
+<link rel="icon" href="assets/img/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="assets/js/config.js"></script>
+<style>
+:root{
+  --bg:#101010;--bg2:#181818;--card:#1e1e1e;--line:#2d2d2d;--line2:#3a3a3a;
+  --red:#e42227;--gold:#f8b222;--gold2:#ffc54a;--ink:#f6f4f1;--mute:#a7a29c;--ok:#5fd38a;--warn:#e2a64f;--bad:#e25b4f;
+  --safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif;font-size:14.5px;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+a{color:var(--gold2)}
+.serif{font-family:"Shippori Mincho",serif}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:11px 16px;border-radius:12px;font-weight:600;font-size:14px;border:1px solid transparent;white-space:nowrap}
+.btn:disabled{opacity:.5;cursor:default}
+.btn-gold{background:var(--gold);color:#141414}.btn-gold:hover:not(:disabled){background:var(--gold2)}
+.btn-ghost{border-color:var(--line2)}.btn-ghost:hover:not(:disabled){border-color:var(--gold)}
+.btn-red{background:transparent;border-color:rgba(226,91,79,.5);color:#ff9a90}
+.btn-sm{padding:7px 11px;font-size:13px;border-radius:10px}
+:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
+input,select,textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;color:var(--ink);font:inherit;outline:0}
+input:focus,select:focus,textarea:focus{border-color:var(--gold)}
+textarea{min-height:76px;resize:vertical;line-height:1.45}
+label.f{display:grid;gap:6px;font-size:12.5px;color:var(--mute);font-weight:500}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.row3{display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px}
+@media (max-width:560px){.row,.row3{grid-template-columns:1fr}}
+
+/* login */
+.login{min-height:100vh;display:grid;place-items:center;padding:24px max(16px,env(safe-area-inset-right,0px)) 24px max(16px,env(safe-area-inset-left,0px));background:radial-gradient(60% 50% at 50% 20%,rgba(228,34,39,.18),transparent 70%),var(--bg)}
+.lbox{width:min(400px,100%);display:grid;gap:14px;padding:28px;border-radius:20px;background:var(--bg2);border:1px solid var(--line)}
+.lbox img{width:64px;height:64px;border-radius:50%;margin:0 auto}
+.lbox h1{margin:0;text-align:center;font-family:"Shippori Mincho",serif;font-size:26px}
+.lbox p{margin:0;text-align:center;color:var(--mute);line-height:1.5;font-size:13.5px}
+.msg{padding:10px 12px;border-radius:10px;font-size:13.5px;line-height:1.45}
+.msg.ok{background:rgba(95,211,138,.08);border:1px solid rgba(95,211,138,.35);color:#cff5da}
+.msg.err{background:rgba(226,91,79,.08);border:1px solid rgba(226,91,79,.4);color:#ffd0cb}
+.msg.info{background:rgba(248,178,34,.08);border:1px solid rgba(248,178,34,.3);color:#f7e2b5}
+.linkbtn{color:var(--mute);font-size:13px;text-decoration:underline;justify-self:center}
+
+/* app */
+.top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;padding:calc(10px + var(--safe-t)) max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px));background:rgba(16,16,16,.94);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.top img{width:36px;height:36px;border-radius:50%}
+.top b{font-size:16px}.top small{display:block;color:var(--red);font-size:11.5px}
+.top .sp{flex:1}
+.who{color:var(--mute);font-size:12.5px}
+@media (max-width:640px){.who{display:none}}
+.main{display:grid;grid-template-columns:330px 1fr;min-height:calc(100vh - 57px)}
+.side{border-right:1px solid var(--line);padding:14px;display:flex;flex-direction:column;gap:10px;max-height:calc(100vh - 57px);position:sticky;top:57px;overflow:auto}
+.list{display:grid;gap:6px}
+.li{display:flex;align-items:center;gap:10px;padding:8px;border-radius:12px;border:1px solid transparent;text-align:left;width:100%}
+.li:hover{background:var(--bg2)}
+.li.on{background:var(--bg2);border-color:rgba(248,178,34,.5)}
+.li .th{width:44px;height:44px;border-radius:10px;background:var(--card);display:grid;place-items:center;overflow:hidden;flex:none;font-family:"Shippori Mincho",serif;color:var(--gold);font-weight:800}
+.li .th img{width:115%;height:115%;object-fit:contain}
+.li .tx{flex:1;min-width:0}
+.li .tx b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.li .tx span{font-size:12px;color:var(--mute)}
+.pills{display:flex;gap:4px;flex-wrap:wrap;margin-top:3px}
+.pill{font-size:10px;font-weight:700;padding:2px 6px;border-radius:999px;border:1px solid var(--line2);color:var(--mute)}
+.pill.g{border-color:rgba(248,178,34,.5);color:var(--gold2)}
+.pill.r{border-color:rgba(228,34,39,.5);color:#ff8b8e}
+.pill.off{border-color:rgba(226,91,79,.5);color:#ff9a90}
+.catsel{display:flex;gap:6px;flex-wrap:wrap}
+.chip{padding:5px 10px;border-radius:999px;border:1px solid var(--line);font-size:12px;color:var(--mute)}
+.chip.on{background:var(--gold);border-color:var(--gold);color:#141414;font-weight:600}
+.ed{padding:20px max(16px,env(safe-area-inset-right,0px)) 60px 24px;display:grid;gap:16px;align-content:start;max-width:980px}
+.edh{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.edh h2{margin:0;font-family:"Shippori Mincho",serif;font-size:26px;flex:1;min-width:200px}
+.box{padding:18px;border-radius:16px;background:var(--bg2);border:1px solid var(--line);display:grid;gap:12px}
+.box h3{margin:0;font-size:15px;display:flex;align-items:center;gap:8px}
+.box h3 .n{font-size:11px;color:var(--mute);font-weight:500}
+.box .help{margin:0;color:var(--mute);font-size:13px;line-height:1.55}
+.empty{display:grid;place-items:center;text-align:center;color:var(--mute);padding:80px 20px;line-height:1.6}
+.drop{border:1.5px dashed var(--line2);border-radius:14px;padding:18px;text-align:center;color:var(--mute);font-size:13.5px;line-height:1.5;cursor:pointer;display:grid;gap:6px;justify-items:center}
+.drop:hover,.drop.over{border-color:var(--gold);color:var(--ink)}
+.drop b{color:var(--gold2)}
+.drop input{display:none}
+.media{display:grid;grid-template-columns:220px 1fr;gap:14px;align-items:start}
+@media (max-width:640px){.media{grid-template-columns:1fr}}
+.prev{border-radius:12px;background:var(--card);border:1px solid var(--line);aspect-ratio:1;display:grid;place-items:center;overflow:hidden;color:var(--mute);font-size:12px}
+.prev img,.prev video{width:100%;height:100%;object-fit:contain;display:block}
+.prev video{background:#000}
+.prev.wide{aspect-ratio:16/9}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+
+/* editor 3D */
+.v3d{position:relative;height:min(58vh,460px);border-radius:14px;overflow:hidden;background:#0e0b0a;border:1px solid var(--line)}
+.v3d canvas{display:block;width:100%;height:100%;cursor:grab}
+.v3d .hud{position:absolute;left:10px;top:10px;font-size:12px;background:rgba(16,16,16,.85);border:1px solid var(--line);border-radius:10px;padding:7px 10px;line-height:1.5;pointer-events:none}
+.v3d .hud b{color:var(--gold2)}
+.ctrls{display:grid;grid-template-columns:1fr 1fr;gap:12px 18px}
+@media (max-width:640px){.ctrls{grid-template-columns:1fr}}
+.ctrl{display:grid;gap:6px;font-size:12.5px;color:var(--mute)}
+.ctrl .lab{display:flex;justify-content:space-between}
+.ctrl .lab b{color:var(--ink);font-variant-numeric:tabular-nums}
+input[type=range]{padding:0;border:0;background:none;accent-color:var(--gold)}
+.rotbtns{display:flex;gap:6px;flex-wrap:wrap}
+details.how{border:1px solid var(--line);border-radius:12px;padding:10px 14px;background:var(--bg)}
+details.how summary{cursor:pointer;font-weight:600;color:var(--gold2)}
+details.how ol{margin:10px 0 4px;padding-left:20px;line-height:1.6;color:#d8cfc4;font-size:13.5px}
+details.how li{margin-bottom:4px}
+.bar{height:6px;border-radius:6px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--gold);transition:width .2s}
+.toast{position:fixed;left:50%;bottom:calc(20px + var(--safe-b));transform:translate(-50%,160%);z-index:90;background:#1f3a29;border:1px solid #3c7a52;color:#cff5da;padding:12px 16px;border-radius:12px;font-size:14px;transition:transform .3s;max-width:calc(100% - 32px)}
+.toast.err{background:#3a1f1f;border-color:#7a3c3c;color:#ffd0cb}
+.toast.show{transform:translate(-50%,0)}
+.toast:not(.show){visibility:hidden;transition:transform .3s,visibility 0s .3s}
+.switch{display:flex;align-items:center;gap:10px;font-size:14px;cursor:pointer}
+.switch input{width:auto;accent-color:var(--gold);transform:scale(1.25)}
+.back{display:none}
+@media (max-width:900px){
+  .main{grid-template-columns:1fr}
+  .side{position:static;max-height:none;border-right:0}
+  body.editing .side{display:none}
+  body:not(.editing) .ed{display:none}
+  .back{display:inline-flex}
+  .ed{padding-left:max(16px,env(safe-area-inset-left,0px))}
+}
+</style>
+</head>
+<body>
+
+<!-- ===================== LOGIN ===================== -->
+<section class="login" id="vLogin" hidden>
+  <form class="lbox" id="loginForm">
+    <img src="assets/img/logo.png" alt="Katsuya">
+    <h1 id="lTitle">Painel do Katsuya</h1>
+    <p id="lSub">Entre para editar o cardápio, os modelos 3D e os vídeos dos pratos.</p>
+    <div class="msg" id="lMsg" hidden></div>
+    <label class="f" id="lEmailWrap">E-mail<input id="lEmail" type="email" autocomplete="email" required></label>
+    <label class="f">Senha<input id="lPass" type="password" autocomplete="current-password" minlength="8" required></label>
+    <button class="btn btn-gold" id="lGo" type="submit">Entrar</button>
+    <button class="linkbtn" type="button" id="lMode">Primeiro acesso? Criar minha senha</button>
+    <button class="linkbtn" type="button" id="lForgot">Esqueci a senha</button>
+  </form>
+</section>
+
+<!-- ===================== SEM CONFIG / SEM ACESSO ===================== -->
+<section class="login" id="vNoAccess" hidden>
+  <div class="lbox"><img src="assets/img/logo.png" alt=""><h1>Sem acesso</h1><p id="naText">Este e-mail não está liberado para editar o cardápio.</p><button class="btn btn-ghost" id="naOut">Sair e entrar com outro e-mail</button></div>
+</section>
+
+<!-- ===================== PAINEL ===================== -->
+<div id="vApp" hidden>
+  <header class="top">
+    <img src="assets/img/logo.png" alt="">
+    <div><b>Katsuya</b><small>Painel do cardápio</small></div>
+    <span class="sp"></span>
+    <span class="who" id="who"></span>
+    <a class="btn btn-ghost btn-sm" href="./" target="_blank" rel="noopener">Ver site</a>
+    <button class="btn btn-ghost btn-sm" id="out">Sair</button>
+  </header>
+  <div class="main">
+    <aside class="side">
+      <button class="btn btn-gold" id="novo">+ Novo prato</button>
+      <input id="busca" placeholder="Buscar prato…" autocomplete="off">
+      <div class="catsel" id="catsel"></div>
+      <div class="list" id="lista"></div>
+    </aside>
+    <main class="ed" id="ed"><div class="empty">Escolha um prato à esquerda para editar,<br>ou toque em <b>+ Novo prato</b>.</div></main>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script type="module" src="assets/js/admin.js"></script>
+</body>
+</html>

@@ -25,3 +25,12 @@ Qualquer servidor estático, por exemplo `python3 -m http.server` e abra `http:/
 - Os modelos de AR (`assets/models/*.glb` e `*.usdz`) são gerados a partir de `assets/models/src/*.glb` com:
   `NODE_MODULES=<pasta com three@0.170.0> node tools/realismo-bake.js` (usa Playwright e Python/Pillow).
 - A Mesa 3D usa sombras de contato (GTAO) para dar profundidade entre pratos, comida e mesa.
+
+## Painel admin (`/admin`)
+- Login com e-mail e senha (Supabase Auth). Só e-mails da tabela `public.admins` podem editar.
+- Edita nome, preço, categoria, textos, ordem e visibilidade de cada prato; cria e exclui pratos.
+- Envia a **foto**, o **vídeo de marketing** (até 50 MB, capa gerada sozinha) e o **modelo 3D escaneado** (.glb).
+- Editor do scan: gira, ajusta ao tamanho real (cm), corta a mesa que vem junto no scan, ajusta o brilho e publica
+  GLB (Android/site), USDZ (iPhone, texturas JPEG alinhadas) e a foto do cardápio.
+- O site lê os pratos do Supabase (`assets/js/config.js`); se não conseguir, usa o cardápio embutido no `index.html`.
+- Banco: tabelas `pratos` e `admins`, bucket público `midia` (projeto Supabase `katsuya`).

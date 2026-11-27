@@ -99,6 +99,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .fcard{border-radius:20px;background:radial-gradient(90% 70% at 50% 35%,#2a2222,var(--card));border:1px solid var(--line);padding:14px;text-align:left;position:relative;width:100%;transition:border-color .2s}
 .fcard:hover{border-color:rgba(248,178,34,.45)}
 .fcard img{width:100%;aspect-ratio:1.3;object-fit:contain;display:block}
+.fcard .fkj{width:100%;aspect-ratio:1.3;display:grid;place-items:center;font-family:"Shippori Mincho",serif;font-weight:800;font-size:64px;color:var(--gold);opacity:.85}
 .fcard h3{margin:6px 0 4px;font-size:17px}
 .fcard p{margin:0;color:var(--mute);font-size:13px;line-height:1.45}
 .fcard .row{display:flex;justify-content:space-between;align-items:center;margin-top:12px}
@@ -177,6 +178,15 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .mesa-sheet .m3d-actions{bottom:12px}
 .btn3d{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:10px;padding:13px;border-radius:12px;border:1px solid rgba(248,178,34,.45);color:var(--gold2);font-weight:600;font-size:14px}
 .arhero{cursor:pointer}
+
+/* vídeo do prato */
+.stage .pvideo{display:block;width:100%;height:min(66vh,560px);object-fit:contain;background:#000}
+.stabs{position:absolute;left:12px;top:12px;z-index:6;display:flex;gap:4px;padding:4px;border-radius:999px;background:rgba(16,16,16,.8);border:1px solid var(--line);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.stabs button{padding:7px 13px;border-radius:999px;font-size:13px;font-weight:600;color:var(--mute);display:flex;align-items:center;gap:6px}
+.stabs button.on{background:var(--gold);color:#141414}
+.vbadge{position:absolute;top:10px;right:10px;display:flex;align-items:center;gap:5px;font-size:11.5px;font-weight:700;background:rgba(16,16,16,.85);border:1px solid rgba(228,34,39,.6);color:#fff;padding:6px 10px;border-radius:999px;z-index:2}
+.thumb .vd{position:absolute;top:4px;left:4px;width:18px;height:18px;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center;font-size:8px}
+.arsplash .watch{display:flex;align-items:center;gap:8px;color:var(--ink);font-weight:600;font-size:15px;padding:12px 18px;border-radius:14px;border:1px solid var(--line)}
 
 /* AR direto: um toque abre a câmera */
 .arbadge{position:absolute;top:10px;left:10px;display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;background:var(--gold);color:#141414;padding:7px 11px;border-radius:999px;box-shadow:0 6px 18px rgba(0,0,0,.35);z-index:2}
@@ -562,11 +572,13 @@ body.menu-mode #menuApp{display:block}
   <h1 id="arsName"></h1>
   <p>Toque no botão, aponte a câmera para a mesa e o prato aparece nela, no tamanho real.</p>
   <button class="go" id="arsGo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M12 22V12M21 7l-9 5-9-5"/></svg>Abrir câmera e ver na mesa</button>
+  <button class="watch" id="arsWatch" hidden><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg>Assistir ao vídeo do prato</button>
   <a class="alt" href="#cardapio">Ver o cardápio completo</a>
 </div>
 <model-viewer id="arMv" ar ar-modes="webxr scene-viewer quick-look" ar-scale="fixed" ar-placement="floor" aria-hidden="true" style="position:fixed;left:-20px;top:0;width:2px;height:2px;opacity:0;pointer-events:none"></model-viewer>
 <div class="toast" id="toast"></div>
 
+<script src="assets/js/config.js"></script>
 <script>
 /* ===================== DADOS DO RESTAURANTE — edite aqui ===================== */
 const GLB_sushi="assets/models/sushi.glb";
@@ -584,7 +596,7 @@ const INFO={
   horarios:null
 };
 const CATS=[
-  {id:"ar",name:"Em 3D/AR"},
+  {id:"ar",name:"3D e vídeo"},
   {id:"entradas",name:"Entradas"},
   {id:"sushi",name:"Sushi & Sashimi"},
   {id:"quentes",name:"Pratos quentes"},
@@ -646,7 +658,7 @@ function route(){
   if(menu!==lastMode){window.scrollTo(0,0);lastMode=menu}
   const m=location.hash.match(/^#ar-([\w-]+)$/),it=m&&ITEMS.find(i=>i.id===m[1]&&i.model);
   $("#arSplash").hidden=!it;
-  if(it){$("#arsImg").src=it.img;$("#arsImg").alt=it.name;$("#arsName").textContent=it.name;$("#arsGo").dataset.ar=it.id;prepAR(it)}
+  if(it){$("#arsWatch").hidden=!it.video;$("#arsWatch").dataset.watch=it.id;$("#arsImg").src=it.img||"";$("#arsImg").alt=it.name;$("#arsName").textContent=it.name;$("#arsGo").dataset.ar=it.id;prepAR(it)}
   updateCart();
 }
 window.addEventListener("hashchange",route);
@@ -654,26 +666,30 @@ const H=new Date().getHours();$("#greet").textContent=H<12?"Bom dia":H<18?"Boa t
 
 /* ---------- renderizadores ---------- */
 function tagHTML(t){return t.map(x=>`<span class="tag">${x}</span>`).join("")}
-function fcard(it){return `<button class="fcard" data-open="${it.id}"><span class="arbadge" data-ar="${it.id}" role="button" aria-label="Ver ${it.name} na minha mesa"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M12 22V12M21 7l-9 5-9-5"/></svg>Ver na mesa</span>
-  <img src="${it.img}" alt="${it.name}" loading="lazy"><h3>${it.name}</h3><p>${it.short}</p>
+function cardPic(it){
+  const src=it.img||it.videoPoster;
+  return src?`<img src="${src}" alt="${it.name}" loading="lazy">`:`<span class="fkj">${it.kj||it.name[0]}</span>`;
+}
+function fcard(it){return `<button class="fcard" data-open="${it.id}">${it.video?`<span class="vbadge"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg>Vídeo</span>`:""}${it.model?`<span class="arbadge" data-ar="${it.id}" role="button" aria-label="Ver ${it.name} na minha mesa"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M12 22V12M21 7l-9 5-9-5"/></svg>Ver na mesa</span>`:""}
+  ${cardPic(it)}<h3>${it.name}</h3><p>${it.short}</p>
   <div class="row"><span class="price">${brl(it.price)}</span><span class="add" data-add="${it.id}" aria-label="Adicionar">+</span></div></button>`}
 function itemRow(it){return `<div class="item" data-open="${it.id}" role="button" tabindex="0">
-  <div class="thumb">${it.img?`<img src="${it.img}" alt="" loading="lazy"><span class="ar">3D</span>`:`<span class="kj" style="${it.kj.length>2?"font-size:18px":""}">${it.kj}</span>`}</div>
+  <div class="thumb">${it.img?`<img src="${it.img}" alt="" loading="lazy">`:`<span class="kj" style="${(it.kj||"").length>2?"font-size:18px":""}">${it.kj||it.name[0]}</span>`}${it.model?`<span class="ar">3D</span>`:""}${it.video?`<span class="vd">▶</span>`:""}</div>
   <div class="txt"><h4>${it.name}</h4><p>${it.short}</p><div class="tags">${tagHTML(it.tags)}<span class="price" style="font-size:14px">${brl(it.price)}</span></div></div>
   <button class="add" data-add="${it.id}" aria-label="Adicionar">+</button></div>`}
 
 let homeCat="sushi";
 function renderHome(){
-  $("#homeFeat").innerHTML=ITEMS.filter(i=>i.model).map(fcard).join("");
+  $("#homeFeat").innerHTML=ITEMS.filter(i=>i.model||i.video).map(fcard).join("");
   $("#homeTabs").innerHTML=CATS.filter(c=>c.id!=="ar").map(c=>`<button class="chip ${c.id===homeCat?"on":""}" data-hcat="${c.id}">${c.name}</button>`).join("");
-  $("#homeList").innerHTML=ITEMS.filter(i=>i.cat===homeCat&&!i.model).map(itemRow).join("")||`<p style="color:var(--mute);grid-column:1/-1;text-align:center">Veja os pratos em 3D acima.</p>`;
+  $("#homeList").innerHTML=ITEMS.filter(i=>i.cat===homeCat&&!(i.model||i.video)).map(itemRow).join("")||`<p style="color:var(--mute);grid-column:1/-1;text-align:center">Veja os pratos em 3D acima.</p>`;
 }
 let appCat="ar";
 function renderApp(){
   const q=$("#q").value.trim().toLowerCase();
   const match=it=>!q||(it.name+" "+it.short+" "+(it.ing||[]).join(" ")).toLowerCase().includes(q);
-  let html="";const feat=ITEMS.filter(i=>i.model&&match(i));
-  if(feat.length)html+=`<section id="a-ar"><h2>Em 3D/AR</h2><div class="feat">${feat.map(fcard).join("")}</div></section>`;
+  let html="";const feat=ITEMS.filter(i=>(i.model||i.video)&&match(i));
+  if(feat.length)html+=`<section id="a-ar"><h2>Em 3D e vídeo</h2><div class="feat">${feat.map(fcard).join("")}</div></section>`;
   CATS.filter(c=>c.id!=="ar").forEach(c=>{const l=ITEMS.filter(i=>i.cat===c.id&&match(i));if(l.length)html+=`<section id="a-${c.id}"><h2>${c.name}</h2>${l.map(itemRow).join("")}</section>`});
   $("#appMenu").innerHTML=html;$("#empty").style.display=html?"none":"block";
 }
@@ -740,6 +756,15 @@ async function showQR(it){
 }
 document.addEventListener("pointerdown",e=>{const a=e.target.closest("[data-ar]");if(a){const it=ITEMS.find(i=>i.id===a.dataset.ar);if(it&&it.model)prepAR(it)}},{passive:true});
 
+/* ---------- palco do detalhe: 3D ou vídeo de marketing ---------- */
+function showStage(it,mode){
+  const tabs=it.model&&it.video?`<div class="stabs" role="tablist"><button data-stage="video" class="${mode==="video"?"on":""}"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg>Vídeo</button><button data-stage="3d" class="${mode==="3d"?"on":""}">3D</button></div>`:"";
+  if(mode==="video"){
+    $("#mvslot").innerHTML=tabs+`<video class="pvideo" src="${it.video}" ${it.videoPoster?`poster="${it.videoPoster}"`:""} playsinline autoplay muted loop controls preload="auto" aria-label="Vídeo do prato ${it.name}"></video>`;
+  }else{putViewer(it.model,`${it.name} em 3D`,"20deg 62deg auto",it.ios);if(tabs)$("#mvslot").insertAdjacentHTML("afterbegin",tabs)}
+  $("#mvslot").dataset.item=it.id;
+}
+
 /* ---------- janelas ---------- */
 function putViewer(src,alt,orbit,ios){
   $("#mvslot").innerHTML=`<model-viewer id="mv" src="${src}" ${ios?`ios-src="${ios}"`:""} alt="${alt}" camera-controls touch-action="pan-y"
@@ -760,11 +785,10 @@ function closeSheets(){document.querySelectorAll(".sheet").forEach(s=>s.classLis
   setTimeout(()=>{if(!$("#dsheet").classList.contains("show"))$("#mvslot").innerHTML=""},400)}
 function openItem(id){
   const it=ITEMS.find(i=>i.id===id);let q=1;
-  if(it.model){
-    $("#stage").style.display="";
-    putViewer(it.model,`${it.name} em 3D`,"20deg 62deg auto",it.ios);
-  }else{$("#stage").style.display="none";$("#mvslot").innerHTML=""}
-  $("#detail").innerHTML=`${it.model?"":`<div style="height:36px"></div><button class="close" data-close aria-label="Fechar" style="top:4px;right:16px"><svg width="16" height="16" viewBox="0 0 24 24" stroke="#fff" stroke-width="2.4"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`}
+  const hasStage=!!(it.model||it.video);
+  if(hasStage){$("#stage").style.display="";showStage(it,it.video?"video":"3d")}
+  else{$("#stage").style.display="none";$("#mvslot").innerHTML=""}
+  $("#detail").innerHTML=`${hasStage?"":`<div style="height:36px"></div><button class="close" data-close aria-label="Fechar" style="top:4px;right:16px"><svg width="16" height="16" viewBox="0 0 24 24" stroke="#fff" stroke-width="2.4"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`}
     <h3>${it.name}</h3><div class="sub">${it.sub||CATS.find(c=>c.id===it.cat).name}</div><p class="desc">${it.desc||it.short}</p>
     ${it.nutri?`<div class="nutri">${it.nutri.map(([a,b])=>`<div><b>${a}</b><span>${b}</span></div>`).join("")}</div>`:""}
     ${it.ing?`<div class="ing">${it.ing.map(x=>`<span>${x}</span>`).join("")}</div>`:""}
@@ -831,6 +855,8 @@ document.addEventListener("click",e=>{
   const rm=e.target.closest("[data-rm]");if(rm){delete cart[rm.dataset.rm];updateCart();if(!Object.keys(cart).length)closeSheets();return}
   const a=e.target.closest("[data-add]");if(a){e.stopPropagation();e.preventDefault();add(a.dataset.add);return}
   if(e.target.closest("[data-close]")){closeSheets();return}
+  const stg=e.target.closest("[data-stage]");if(stg){const it=ITEMS.find(i=>i.id===$("#mvslot").dataset.item);if(it)showStage(it,stg.dataset.stage);return}
+  const wch=e.target.closest("[data-watch]");if(wch){const id=wch.dataset.watch;location.hash="#cardapio";setTimeout(()=>openItem(id),80);return}
   if(e.target.closest("[data-open-mesa]")){openMesaSheet();return}
   const arb=e.target.closest("[data-m3d-ar]");if(arb){openMesaAR(arb);return}
   if(e.target.closest("[data-m3d-cart]")){closeSheets();setTimeout(openCart,50);return}
@@ -972,6 +998,28 @@ const M=id=>ITEMS.find(i=>i.id===id).model;
 $("#mini3d").innerHTML=`<model-viewer src="${M("lamen")}" alt="Lámen em 3D" camera-controls disable-zoom touch-action="pan-y" auto-rotate rotation-per-second="12deg" interaction-prompt="none" shadow-intensity="1.2" exposure="1.1" environment-image="neutral" camera-orbit="0deg 62deg auto"></model-viewer>`;
 
 renderHome();renderApp();renderAppChips();renderMesaAdd();route();
+
+/* ---------- cardápio vivo: lê os pratos do painel (Supabase) ---------- */
+function fromRow(r){return {id:r.id,cat:r.cat,name:r.nome,sub:r.sub||"",price:Number(r.preco)||0,short:r.curto||"",desc:r.descricao||"",kj:r.kj||"",
+  tags:r.tags||[],ing:r.ingredientes&&r.ingredientes.length?r.ingredientes:null,nutri:r.nutri||null,img:r.img_url||"",model:r.model_url||null,ios:r.ios_url||null,
+  video:r.video_url||null,videoPoster:r.video_poster_url||null,p3d:r.p3d||null}}
+function applyMenu(rows){
+  if(!Array.isArray(rows)||!rows.length)return;
+  ITEMS.splice(0,ITEMS.length,...rows.map(fromRow));
+  for(const k in cart)if(!ITEMS.some(i=>i.id===k))delete cart[k];
+  if(!ITEMS.some(i=>i.cat===homeCat))homeCat=(ITEMS[0]||{}).cat||homeCat;
+  renderHome();renderApp();renderAppChips();renderMesaAdd();route();
+}
+(async function liveMenu(){
+  const c=window.KATSUYA_CFG;if(!c)return;
+  try{const saved=JSON.parse(localStorage.getItem("katsuya-menu")||"null");if(saved)applyMenu(saved)}catch(e){}
+  try{
+    const r=await fetch(`${c.supabaseUrl}/rest/v1/pratos?select=*&visivel=eq.true&order=ordem.asc,nome.asc`,{headers:{apikey:c.supabaseKey,Authorization:"Bearer "+c.supabaseKey}});
+    if(!r.ok)throw new Error(r.status);
+    const rows=await r.json();applyMenu(rows);
+    try{localStorage.setItem("katsuya-menu",JSON.stringify(rows))}catch(e){}
+  }catch(e){console.info("Cardápio do painel indisponível, usando o cardápio embutido.",e)}
+})();
 </script>
 </body>
 </html>
