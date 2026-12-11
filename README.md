@@ -41,5 +41,7 @@ Qualquer servidor estático, por exemplo `python3 -m http.server` e abra `http:/
 - **Function `midia`** (`neon/functions/midia/index.mjs`, sem dependências): confere o login pela Data API
   (`rpc/is_admin`) e devolve URLs pré-assinadas (SigV4) para enviar e apagar arquivos.
   Para publicar de novo: zip do `index.mjs` e `deploy_function` (ou `neon functions deploy midia --src neon/functions/midia --no-bundle`).
+- **Login pelo próprio site**: `api/neon-auth.js` (função Edge da Vercel) repassa `/api/neon-auth/*` para o login do Neon.
+  Assim o cookie da sessão é do domínio do site; o Safari do iPhone bloqueia cookie de outro domínio.
 - Endereços em `assets/js/config.js`. O SDK do Neon (`@neon/neon-js` 0.10.2) está empacotado em `assets/js/vendor/`.
 - Se o Neon não responder, o site usa o cardápio embutido no `index.html`.
