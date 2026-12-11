@@ -2,6 +2,10 @@
   "cleanUrls": true,
   "rewrites": [
     {
+      "source": "/neon-auth/:path*",
+      "destination": "https://ep-icy-moon-avsejqbj.neonauth.c-11.us-east-1.aws.neon.tech/neondb/auth/:path*"
+    },
+    {
       "source": "/cardapio",
       "destination": "/index.html"
     }

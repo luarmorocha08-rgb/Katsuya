@@ -19,7 +19,10 @@ import { unzipSync, zipSync, strFromU8, strToU8 } from "three/addons/libs/fflate
 import { createClient } from "./vendor/neon-js-0.10.2.mjs";
 
 const CFG = window.KATSUYA_CFG;
-const neon = createClient(CFG.neonUrl); // login gerenciado (Better Auth) + Data API
+// Login pelo próprio site (cookie de 1ª parte, funciona no Safari/iPhone) + Data API do Neon.
+// Fora da Vercel (ex.: localhost) não há o repasse, então fala direto com o Neon.
+const viaSite = /\.vercel\.app$|katsuya/.test(location.hostname) && !/^localhost$|^127\./.test(location.hostname);
+const neon = createClient({ auth: { url: viaSite ? location.origin + CFG.authProxy : CFG.authUrl }, dataApi: { url: CFG.dataApiUrl } });
 const CATS = [["entradas", "Entradas"], ["sushi", "Sushi & Sashimi"], ["quentes", "Pratos quentes"], ["lamen", "Lámen"], ["sobremesas", "Sobremesas"], ["bebidas", "Bebidas"]];
 const P3D = [["", "Nenhum (só foto)"], ["guioza", "Guioza"], ["karaage", "Karaage"], ["edamame", "Edamame"], ["sunomono", "Sunomono"], ["sashimi", "Sashimi"], ["uramaki", "Uramaki"], ["temaki", "Temaki"], ["yakisoba", "Yakisoba"], ["salmao", "Salmão grelhado"], ["misso", "Lámen de missô"], ["harumaki", "Harumaki"], ["mochi", "Mochi"], ["lata", "Lata"], ["cha", "Chá gelado"], ["saque", "Saquê"], ["generico", "Prato com tampa"]];
 const MAX_VIDEO = 100 * 1024 * 1024; // Neon Object Storage (5 GB no plano grátis)
@@ -49,11 +52,17 @@ function setMode(m) {
   $("#lPassLabel").textContent = m === "esqueci" ? "Nova senha" : "Senha";
   $("#lMode").textContent = m === "entrar" ? "Primeiro acesso? Criar minha senha" : "Voltar para entrar";
   $("#lForgot").hidden = m !== "entrar";
+  $("#lResend").hidden = !(m === "codigo" || m === "esqueci");
   $("#lPass").autocomplete = m === "entrar" ? "current-password" : "new-password";
   msg("");
 }
 function msg(t, kind = "info") { const m = $("#lMsg"); m.hidden = !t; m.className = "msg " + kind; m.textContent = t; }
 $("#lMode").onclick = () => setMode(mode === "entrar" ? "criar" : "entrar");
+$("#lResend").onclick = async () => {
+  const email = pend.email || $("#lEmail").value.trim(); if (!email) return;
+  try { await neon.auth.emailOtp.sendVerificationOtp({ email, type: mode === "esqueci" ? "forget-password" : "email-verification" }); msg(`Enviamos um código novo para ${email}.`, "ok"); }
+  catch (e) { msg("Não foi possível reenviar agora. Espere 1 minuto e tente de novo.", "err"); }
+};
 $("#lForgot").onclick = async () => {
   const email = $("#lEmail").value.trim(); if (!email) { msg("Digite seu e-mail acima e toque de novo em Esqueci a senha.", "err"); $("#lEmail").focus(); return; }
   try {
@@ -88,9 +97,14 @@ $("#loginForm").onsubmit = async (e) => {
         msg(/exist|already/i.test(t) ? "Este e-mail já tem senha. Use Entrar ou Esqueci a senha." : /password/i.test(t) ? "Use uma senha com pelo menos 8 caracteres." : "Não foi possível criar: " + t.trim(), "err");
       }
     } else if (mode === "codigo") {
-      try { await neon.auth.emailOtp.verifyEmail({ email: pend.email, otp }); }
-      catch (err) { msg("Código incorreto ou vencido. Confira o último e-mail que chegou.", "err"); return; }
-      try { await entrar(pend.email, pend.password); } catch (err) { setMode("entrar"); $("#lEmail").value = pend.email; msg("E-mail confirmado! Agora entre com a sua senha.", "ok"); }
+      let falhou = null;
+      try { await neon.auth.emailOtp.verifyEmail({ email: pend.email, otp }); } catch (err) { falhou = err; }
+      // mesmo que a confirmação responda com erro, tenta entrar: se o e-mail já foi confirmado, o login passa
+      try { await entrar(pend.email, pend.password); return; }
+      catch (err) {
+        if (falhou) msg("Código incorreto ou vencido. Confira o último e-mail que chegou, ou toque em Reenviar código.", "err");
+        else { setMode("entrar"); $("#lEmail").value = pend.email; msg("E-mail confirmado! Agora entre com a sua senha.", "ok"); }
+      }
     } else if (mode === "esqueci") {
       try { await neon.auth.emailOtp.resetPassword({ email: pend.email || email, otp, password }); }
       catch (err) { msg(/password/i.test(errText(err)) && !/otp|code/i.test(errText(err)) ? "Use uma senha com pelo menos 8 caracteres." : "Código incorreto ou vencido. Peça um novo em Esqueci a senha.", "err"); return; }
