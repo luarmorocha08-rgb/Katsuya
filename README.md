@@ -27,10 +27,19 @@ Qualquer servidor estático, por exemplo `python3 -m http.server` e abra `http:/
 - A Mesa 3D usa sombras de contato (GTAO) para dar profundidade entre pratos, comida e mesa.
 
 ## Painel admin (`/admin`)
-- Login com e-mail e senha (Supabase Auth). Só e-mails da tabela `public.admins` podem editar.
+- Login com e-mail e senha (login gerenciado do Neon). A confirmação do e-mail e a troca de senha são por **código** digitado no painel.
+- Só e-mails da tabela `public.admins` podem editar (função `public.is_admin()` + RLS).
 - Edita nome, preço, categoria, textos, ordem e visibilidade de cada prato; cria e exclui pratos.
-- Envia a **foto**, o **vídeo de marketing** (até 50 MB, capa gerada sozinha) e o **modelo 3D escaneado** (.glb).
+- Envia a **foto**, o **vídeo de marketing** (até 100 MB, capa gerada sozinha, barra de progresso) e o **modelo 3D escaneado** (.glb).
 - Editor do scan: gira, ajusta ao tamanho real (cm), corta a mesa que vem junto no scan, ajusta o brilho e publica
   GLB (Android/site), USDZ (iPhone, texturas JPEG alinhadas) e a foto do cardápio.
-- O site lê os pratos do Supabase (`assets/js/config.js`); se não conseguir, usa o cardápio embutido no `index.html`.
-- Banco: tabelas `pratos` e `admins`, bucket público `midia` (projeto Supabase `katsuya`).
+
+## Backend: Neon (projeto `katsuya`, região aws-us-east-1)
+- **Postgres**: tabelas `pratos` e `admins`. O site lê o cardápio pela **Data API** com um passe anônimo
+  (`/token/anonymous` do login gerenciado); só o papel `authenticated` + admin pode escrever (RLS).
+- **Object Storage**: bucket público `midia` (fotos, vídeos e modelos em `pratos/<id>/...`).
+- **Function `midia`** (`neon/functions/midia/index.mjs`, sem dependências): confere o login pela Data API
+  (`rpc/is_admin`) e devolve URLs pré-assinadas (SigV4) para enviar e apagar arquivos.
+  Para publicar de novo: zip do `index.mjs` e `deploy_function` (ou `neon functions deploy midia --src neon/functions/midia --no-bundle`).
+- Endereços em `assets/js/config.js`. O SDK do Neon (`@neon/neon-js` 0.10.2) está empacotado em `assets/js/vendor/`.
+- Se o Neon não responder, o site usa o cardápio embutido no `index.html`.

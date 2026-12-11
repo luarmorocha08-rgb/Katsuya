@@ -881,7 +881,7 @@ $("#sendKitchen").onclick=()=>{
   const n=$("#mesaIn").value.trim();
   if(!n){$("#mesaIn").focus();toast("Informe o número da mesa");return}
   mesa=n;paintMesa();
-  /* Integração real (ex.: Supabase → painel da cozinha) entra aqui. Na demo, apenas confirma. */
+  /* Integração real (ex.: Neon → painel da cozinha) entra aqui. Na demo, apenas confirma. */
   for(const k in cart)delete cart[k];updateCart();closeSheets();
   toast(`Pedido da mesa ${String(n).padStart(2,"0")} enviado para a cozinha`);
 };
@@ -999,7 +999,7 @@ $("#mini3d").innerHTML=`<model-viewer src="${M("lamen")}" alt="Lámen em 3D" cam
 
 renderHome();renderApp();renderAppChips();renderMesaAdd();route();
 
-/* ---------- cardápio vivo: lê os pratos do painel (Supabase) ---------- */
+/* ---------- cardápio vivo: lê os pratos do painel (Neon) ---------- */
 function fromRow(r){return {id:r.id,cat:r.cat,name:r.nome,sub:r.sub||"",price:Number(r.preco)||0,short:r.curto||"",desc:r.descricao||"",kj:r.kj||"",
   tags:r.tags||[],ing:r.ingredientes&&r.ingredientes.length?r.ingredientes:null,nutri:r.nutri||null,img:r.img_url||"",model:r.model_url||null,ios:r.ios_url||null,
   video:r.video_url||null,videoPoster:r.video_poster_url||null,p3d:r.p3d||null}}
@@ -1014,7 +1014,10 @@ function applyMenu(rows){
   const c=window.KATSUYA_CFG;if(!c)return;
   try{const saved=JSON.parse(localStorage.getItem("katsuya-menu")||"null");if(saved)applyMenu(saved)}catch(e){}
   try{
-    const r=await fetch(`${c.supabaseUrl}/rest/v1/pratos?select=*&visivel=eq.true&order=ordem.asc,nome.asc`,{headers:{apikey:c.supabaseKey,Authorization:"Bearer "+c.supabaseKey}});
+    // Neon: passe anônimo do login gerenciado + Data API (somente leitura do cardápio)
+    const t=await fetch(`${c.authUrl}/token/anonymous`);if(!t.ok)throw new Error("token "+t.status);
+    const {token}=await t.json();
+    const r=await fetch(`${c.dataApiUrl}/pratos?select=*&visivel=eq.true&order=ordem.asc,nome.asc`,{headers:{Authorization:"Bearer "+token}});
     if(!r.ok)throw new Error(r.status);
     const rows=await r.json();applyMenu(rows);
     try{localStorage.setItem("katsuya-menu",JSON.stringify(rows))}catch(e){}

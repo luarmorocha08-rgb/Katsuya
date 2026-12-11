@@ -1,6 +1,6 @@
 /* =====================================================================
    Katsuya · Painel do cardápio
-   - Login (Supabase Auth). Só e-mails da tabela public.admins editam.
+   - Login gerenciado do Neon (Better Auth). Só e-mails da tabela public.admins editam.
    - Pratos: nome, preço, categoria, textos, visibilidade e ordem.
    - Foto, vídeo de marketing e modelo 3D escaneado de cada prato.
    - Editor do scan: gira, ajusta ao tamanho real, corta a mesa que vem
@@ -16,11 +16,13 @@ import { USDZExporter } from "three/addons/exporters/USDZExporter.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { unzipSync, zipSync, strFromU8, strToU8 } from "three/addons/libs/fflate.module.js";
 
+import { createClient } from "./vendor/neon-js-0.10.2.mjs";
+
 const CFG = window.KATSUYA_CFG;
-const sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey);
+const neon = createClient(CFG.neonUrl); // login gerenciado (Better Auth) + Data API
 const CATS = [["entradas", "Entradas"], ["sushi", "Sushi & Sashimi"], ["quentes", "Pratos quentes"], ["lamen", "Lámen"], ["sobremesas", "Sobremesas"], ["bebidas", "Bebidas"]];
 const P3D = [["", "Nenhum (só foto)"], ["guioza", "Guioza"], ["karaage", "Karaage"], ["edamame", "Edamame"], ["sunomono", "Sunomono"], ["sashimi", "Sashimi"], ["uramaki", "Uramaki"], ["temaki", "Temaki"], ["yakisoba", "Yakisoba"], ["salmao", "Salmão grelhado"], ["misso", "Lámen de missô"], ["harumaki", "Harumaki"], ["mochi", "Mochi"], ["lata", "Lata"], ["cha", "Chá gelado"], ["saque", "Saquê"], ["generico", "Prato com tampa"]];
-const MAX_VIDEO = 50 * 1024 * 1024;
+const MAX_VIDEO = 100 * 1024 * 1024; // Neon Object Storage (5 GB no plano grátis)
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -31,16 +33,22 @@ const show = (id) => ["vLogin", "vNoAccess", "vApp"].forEach((v) => ($("#" + v).
 const absUrl = (u) => (!u ? "" : /^(https?:|blob:|data:)/.test(u) ? u : new URL(u, location.href).href);
 
 /* ============================================================ LOGIN */
-let mode = "entrar"; // entrar | criar | nova
+// entrar | criar | codigo (confirmar e-mail) | esqueci (código + nova senha)
+let mode = "entrar"; const pend = { email: "", password: "" };
+const errText = (e) => String(e?.code || e?.error?.code || "") + " " + String(e?.message || e?.error?.message || e || "");
 function setMode(m) {
   mode = m;
   const T = { entrar: ["Painel do Katsuya", "Entre para editar o cardápio, os modelos 3D e os vídeos dos pratos.", "Entrar"],
-              criar: ["Primeiro acesso", "Crie a senha do painel. Depois confirme pelo link que vamos mandar para o seu e-mail.", "Criar senha"],
-              nova: ["Nova senha", "Digite a nova senha do painel.", "Salvar nova senha"] }[m];
+              criar: ["Primeiro acesso", "Crie a senha do painel. Depois você recebe um código no e-mail para confirmar.", "Criar senha"],
+              codigo: ["Confirme seu e-mail", "Digite o código de 6 números que enviamos para o seu e-mail.", "Confirmar e entrar"],
+              esqueci: ["Nova senha", "Digite o código que enviamos para o seu e-mail e a nova senha.", "Salvar nova senha"] }[m];
   $("#lTitle").textContent = T[0]; $("#lSub").textContent = T[1]; $("#lGo").textContent = T[2];
-  $("#lEmailWrap").hidden = m === "nova"; $("#lEmail").required = m !== "nova";
-  $("#lMode").textContent = m === "entrar" ? "Primeiro acesso? Criar minha senha" : "Já tenho senha: entrar";
-  $("#lMode").hidden = m === "nova"; $("#lForgot").hidden = m !== "entrar";
+  $("#lEmailWrap").hidden = m === "codigo"; $("#lEmail").required = m !== "codigo";
+  $("#lCodeWrap").hidden = !(m === "codigo" || m === "esqueci"); $("#lCode").required = !$("#lCodeWrap").hidden; $("#lCode").value = "";
+  $("#lPassWrap").hidden = m === "codigo"; $("#lPass").required = m !== "codigo";
+  $("#lPassLabel").textContent = m === "esqueci" ? "Nova senha" : "Senha";
+  $("#lMode").textContent = m === "entrar" ? "Primeiro acesso? Criar minha senha" : "Voltar para entrar";
+  $("#lForgot").hidden = m !== "entrar";
   $("#lPass").autocomplete = m === "entrar" ? "current-password" : "new-password";
   msg("");
 }
@@ -48,45 +56,73 @@ function msg(t, kind = "info") { const m = $("#lMsg"); m.hidden = !t; m.classNam
 $("#lMode").onclick = () => setMode(mode === "entrar" ? "criar" : "entrar");
 $("#lForgot").onclick = async () => {
   const email = $("#lEmail").value.trim(); if (!email) { msg("Digite seu e-mail acima e toque de novo em Esqueci a senha.", "err"); $("#lEmail").focus(); return; }
-  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
-  msg(error ? "Não foi possível enviar: " + error.message : `Enviamos um link para ${email}. Abra no celular ou computador e crie a nova senha.`, error ? "err" : "ok");
+  try {
+    await neon.auth.emailOtp.sendVerificationOtp({ email, type: "forget-password" });
+    pend.email = email; setMode("esqueci"); $("#lEmail").value = email;
+    msg(`Enviamos um código para ${email}. Ele chega em até 1 minuto (confira o spam).`, "ok");
+  } catch (e) { msg("Não foi possível enviar o código. Tente de novo em alguns minutos.", "err"); }
 };
+async function entrar(email, password) {
+  await neon.auth.signIn.email({ email, password });
+  await boot();
+}
 $("#loginForm").onsubmit = async (e) => {
-  e.preventDefault(); const email = $("#lEmail").value.trim(), password = $("#lPass").value; $("#lGo").disabled = true;
+  e.preventDefault(); $("#lGo").disabled = true;
+  const email = $("#lEmail").value.trim(), password = $("#lPass").value, otp = $("#lCode").value.trim();
   try {
     if (mode === "entrar") {
-      const { error } = await sb.auth.signInWithPassword({ email, password });
-      if (error) msg(/confirm/i.test(error.message) ? "Confirme seu e-mail pelo link que enviamos antes de entrar." : "E-mail ou senha incorretos.", "err");
+      try { await entrar(email, password); }
+      catch (err) {
+        if (/verif/i.test(errText(err))) { // e-mail ainda não confirmado: o Neon manda um código novo
+          Object.assign(pend, { email, password }); setMode("codigo");
+          msg(`Falta confirmar o e-mail. Enviamos um código para ${email}.`, "info");
+        } else msg("E-mail ou senha incorretos.", "err");
+      }
     } else if (mode === "criar") {
-      const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname } });
-      if (error) msg(/registered/i.test(error.message) ? "Este e-mail já tem senha. Use Entrar ou Esqueci a senha." : "Não foi possível criar: " + error.message, "err");
-      else if (!data.session) { setMode("entrar"); msg(`Pronto! Enviamos um link de confirmação para ${email}. Confirme e depois entre aqui com a senha.`, "ok"); }
-    } else {
-      const { error } = await sb.auth.updateUser({ password });
-      if (error) msg("Não foi possível salvar: " + error.message, "err"); else { setMode("entrar"); boot(); }
+      try {
+        await neon.auth.signUp.email({ email, password, name: "Admin Katsuya" });
+        Object.assign(pend, { email, password }); setMode("codigo");
+        msg(`Enviamos um código de confirmação para ${email}. Ele chega em até 1 minuto (confira o spam).`, "ok");
+      } catch (err) {
+        const t = errText(err);
+        msg(/exist|already/i.test(t) ? "Este e-mail já tem senha. Use Entrar ou Esqueci a senha." : /password/i.test(t) ? "Use uma senha com pelo menos 8 caracteres." : "Não foi possível criar: " + t.trim(), "err");
+      }
+    } else if (mode === "codigo") {
+      try { await neon.auth.emailOtp.verifyEmail({ email: pend.email, otp }); }
+      catch (err) { msg("Código incorreto ou vencido. Confira o último e-mail que chegou.", "err"); return; }
+      try { await entrar(pend.email, pend.password); } catch (err) { setMode("entrar"); $("#lEmail").value = pend.email; msg("E-mail confirmado! Agora entre com a sua senha.", "ok"); }
+    } else if (mode === "esqueci") {
+      try { await neon.auth.emailOtp.resetPassword({ email: pend.email || email, otp, password }); }
+      catch (err) { msg(/password/i.test(errText(err)) && !/otp|code/i.test(errText(err)) ? "Use uma senha com pelo menos 8 caracteres." : "Código incorreto ou vencido. Peça um novo em Esqueci a senha.", "err"); return; }
+      try { await entrar(pend.email || email, password); } catch (err) { setMode("entrar"); msg("Senha trocada. Agora entre com a nova senha.", "ok"); }
     }
   } finally { $("#lGo").disabled = false; }
 };
-$("#naOut").onclick = $("#out").onclick = async () => { await sb.auth.signOut(); boot(); };
+$("#naOut").onclick = $("#out").onclick = async () => { try { await neon.auth.signOut(); } catch (e) {} booted = null; boot(); };
+
+/* JWT da sessão (vai para a Function de envio de arquivos) */
+async function jwt() {
+  const { data } = await neon.auth.getSession();
+  const t = data?.session?.token;
+  if (!t) throw new Error("sessão expirada, entre de novo");
+  return t;
+}
 
 let booted = null;
 async function boot() {
-  const { data: { session } } = await sb.auth.getSession();
-  if (!session) { booted = null; show("vLogin"); if (mode === "nova") setMode("entrar"); return; }
-  if (booted === session.user.id) return;
-  const { data: ok, error } = await sb.rpc("is_admin");
-  if (error || !ok) { show("vNoAccess"); $("#naText").textContent = `O e-mail ${session.user.email} não está liberado para editar o cardápio.`; return; }
-  booted = session.user.id; $("#who").textContent = session.user.email; show("vApp"); await loadPratos();
+  let data = null; try { ({ data } = await neon.auth.getSession()); } catch (e) {}
+  const user = data?.user;
+  if (!user) { booted = null; show("vLogin"); if (mode !== "codigo" && mode !== "esqueci") setMode("entrar"); return; }
+  if (booted === user.id) return;
+  const { data: ok, error } = await neon.rpc("is_admin");
+  if (error || ok !== true) { show("vNoAccess"); $("#naText").textContent = `O e-mail ${user.email} não está liberado para editar o cardápio.`; return; }
+  booted = user.id; $("#who").textContent = user.email; show("vApp"); await loadPratos();
 }
-sb.auth.onAuthStateChange((ev) => {
-  if (ev === "PASSWORD_RECOVERY") { show("vLogin"); setMode("nova"); return; }
-  if (ev === "SIGNED_IN" || ev === "SIGNED_OUT") setTimeout(boot, 0);
-});
 
 /* ============================================================ LISTA */
 let pratos = [], sel = null, catF = "", q = "";
 async function loadPratos() {
-  const { data, error } = await sb.from("pratos").select("*").order("ordem").order("nome");
+  const { data, error } = await neon.from("pratos").select("*").order("ordem").order("nome");
   if (error) { toast("Não foi possível carregar o cardápio: " + error.message, true); return; }
   pratos = data; renderList(); if (sel) { const p = pratos.find((x) => x.id === sel); if (p) openEditor(p); }
 }
@@ -147,8 +183,8 @@ async function saveInfo(e) {
     curto: $("#fCurto").value.trim() || null, descricao: $("#fDesc").value.trim() || null, ingredientes: list($("#fIng").value), tags: list($("#fTags").value),
     ordem: parseInt($("#fOrdem").value || "100", 10), p3d: $("#fP3d").value || null, visivel: $("#fVis").checked };
   let res;
-  if (!cur.id) { row.id = slug(row.nome) + "-" + Math.random().toString(36).slice(2, 6); res = await sb.from("pratos").insert(row).select().single(); }
-  else res = await sb.from("pratos").update(row).eq("id", cur.id).select().single();
+  if (!cur.id) { row.id = slug(row.nome) + "-" + Math.random().toString(36).slice(2, 6); res = await neon.from("pratos").insert(row).select().single(); }
+  else res = await neon.from("pratos").update(row).eq("id", cur.id).select().single();
   if (res.error) { toast("Não foi possível salvar: " + res.error.message, true); return; }
   toast(cur.id ? "Informações salvas. Já aparecem no cardápio." : "Prato criado. Agora envie a foto, o vídeo e o modelo 3D.");
   sel = res.data.id; await loadPratos();
@@ -156,26 +192,38 @@ async function saveInfo(e) {
 async function apagar() {
   const b = $("#apagar");
   if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "Toque de novo para excluir de vez"; setTimeout(() => { b.dataset.sure = ""; b.textContent = "Excluir prato"; }, 4000); return; }
-  const { error } = await sb.from("pratos").delete().eq("id", cur.id);
+  const { error } = await neon.from("pratos").delete().eq("id", cur.id);
   if (error) { toast("Não foi possível excluir: " + error.message, true); return; }
   await removeFolder(cur.id);
   toast("Prato excluído."); sel = null; $("#ed").innerHTML = `<div class="empty">Prato excluído.</div>`; document.body.classList.remove("editing"); await loadPratos();
 }
 
-/* ------------------------------------------------ armazenamento */
-async function upload(file, name, type, onProg) {
-  const path = `pratos/${cur.id}/${Date.now()}-${name}`;
-  onProg && onProg(0.15);
-  const { error } = await sb.storage.from(CFG.bucket).upload(path, file, { contentType: type, cacheControl: "31536000", upsert: false });
-  if (error) throw new Error(/exceeded|too large|413/i.test(error.message) ? "arquivo maior que o limite de 50 MB" : error.message);
-  onProg && onProg(1);
-  return sb.storage.from(CFG.bucket).getPublicUrl(path).data.publicUrl;
+/* ------------------------------------------------ armazenamento (Neon Object Storage) */
+async function midiaFn(body) {
+  const r = await fetch(CFG.midiaFn, { method: "POST", headers: { Authorization: "Bearer " + (await jwt()), "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || "falha " + r.status);
+  return j;
 }
-const ownPath = (url) => { const m = url && url.match(new RegExp(`/object/public/${CFG.bucket}/(.+)$`)); return m ? decodeURIComponent(m[1]) : null; };
-async function removeFiles(...urls) { const paths = urls.map(ownPath).filter(Boolean); if (paths.length) await sb.storage.from(CFG.bucket).remove(paths); }
-async function removeFolder(id) { const { data } = await sb.storage.from(CFG.bucket).list(`pratos/${id}`, { limit: 200 }); if (data && data.length) await sb.storage.from(CFG.bucket).remove(data.map((f) => `pratos/${id}/${f.name}`)); }
+const safeName = (n) => n.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9._-]+/g, "-").slice(-80);
+async function upload(file, name, type, onProg) {
+  const key = `pratos/${cur.id}/${Date.now()}-${safeName(name)}`;
+  const { url, publicUrl, headers } = await midiaFn({ action: "presign", key, contentType: type });
+  await new Promise((ok, no) => { // XHR para mostrar o progresso de vídeos grandes
+    const x = new XMLHttpRequest(); x.open("PUT", url);
+    Object.entries(headers || {}).forEach(([k, v]) => x.setRequestHeader(k, v));
+    x.upload.onprogress = (e) => e.lengthComputable && onProg && onProg(e.loaded / e.total);
+    x.onload = () => (x.status >= 200 && x.status < 300 ? ok() : no(new Error("o armazenamento recusou o arquivo (" + x.status + ")")));
+    x.onerror = () => no(new Error("conexão caiu durante o envio")); x.send(file);
+  });
+  onProg && onProg(1);
+  return publicUrl;
+}
+const ownKey = (url) => (url && url.startsWith(CFG.storageBase) ? decodeURIComponent(url.slice(CFG.storageBase.length)) : null);
+async function removeFiles(...urls) { const keys = urls.map(ownKey).filter(Boolean); if (keys.length) try { await midiaFn({ action: "delete", keys }); } catch (e) { console.warn(e); } }
+async function removeFolder(id) { try { await midiaFn({ action: "deletePrefix", prefix: `pratos/${id}/` }); } catch (e) { console.warn(e); } }
 async function patch(fields) {
-  const { data, error } = await sb.from("pratos").update(fields).eq("id", cur.id).select().single();
+  const { data, error } = await neon.from("pratos").update(fields).eq("id", cur.id).select().single();
   if (error) throw new Error(error.message);
   Object.assign(cur, data); const i = pratos.findIndex((p) => p.id === cur.id); if (i >= 0) pratos[i] = { ...data }; renderList(); return data;
 }
@@ -194,7 +242,7 @@ function midiaHTML() {
   <section class="box">
     <h3>Vídeo de marketing <span class="n">o cliente assiste no detalhe do prato</span></h3>
     <div class="media"><div class="prev wide" id="vdPrev" style="aspect-ratio:9/16;max-height:360px">${cur.video_url ? `<video src="${esc(absUrl(cur.video_url))}" poster="${esc(absUrl(cur.video_poster_url))}" controls playsinline muted preload="metadata"></video>` : "Sem vídeo"}</div>
-      <div style="display:grid;gap:10px;align-content:start"><label class="drop" id="vdDrop"><input type="file" accept="video/mp4,video/webm,video/quicktime" id="vdIn"><b>Escolher vídeo</b>MP4 (recomendado), MOV ou WEBM, até 50 MB.<br>Vertical (9:16) ou horizontal funcionam.</label>
+      <div style="display:grid;gap:10px;align-content:start"><label class="drop" id="vdDrop"><input type="file" accept="video/mp4,video/webm,video/quicktime" id="vdIn"><b>Escolher vídeo</b>MP4 (recomendado), MOV ou WEBM, até 100 MB.<br>Vertical (9:16) ou horizontal funcionam.</label>
       <div class="bar" id="vdBar" hidden><i></i></div><div class="msg info" id="vdMsg" hidden></div>
       <p class="help">Dica: exporte em 1080p, 15 a 30 segundos, sem áudio importante (no cardápio o vídeo começa sem som; o cliente pode ligar). No CapCut: Exportar → 1080p, 30 fps.</p>
       ${cur.video_url ? `<div class="actions"><button class="btn btn-ghost btn-sm" id="vdDel">Remover vídeo</button></div>` : ""}</div></div>
@@ -270,18 +318,17 @@ function videoPoster(file) {
 async function onVideo(file) {
   const m = $("#vdMsg"), bar = $("#vdBar");
   if (!file.type.startsWith("video/")) { toast("Escolha um arquivo de vídeo (MP4, MOV ou WEBM).", true); return; }
-  if (file.size > MAX_VIDEO) { m.hidden = false; m.className = "msg err"; m.textContent = `Este vídeo tem ${mb(file.size)}. O limite é 50 MB. Exporte de novo em 1080p (no CapCut: Exportar → 1080p, 30 fps) ou encurte para até 30 segundos.`; return; }
+  if (file.size > MAX_VIDEO) { m.hidden = false; m.className = "msg err"; m.textContent = `Este vídeo tem ${mb(file.size)}. O limite é 100 MB. Exporte de novo em 1080p (no CapCut: Exportar → 1080p, 30 fps) ou encurte para até 30 segundos.`; return; }
   m.hidden = false; m.className = "msg info"; m.textContent = `Enviando ${file.name} (${mb(file.size)})… não feche esta página.`; bar.hidden = false; bar.firstElementChild.style.width = "8%";
-  const pulse = setInterval(() => { const i = bar.firstElementChild; i.style.width = Math.min(90, parseFloat(i.style.width) + 3) + "%"; }, 700);
   try {
     const pos = await videoPoster(file);
-    const type = file.type || "video/mp4", ext = (file.name.split(".").pop() || "mp4").toLowerCase();
+    const type = /^video\/(mp4|webm|quicktime)$/.test(file.type) ? file.type : "video/mp4", ext = (file.name.split(".").pop() || "mp4").toLowerCase();
     const old = [cur.video_url, cur.video_poster_url];
-    const url = await upload(file, "video." + ext, type);
+    const url = await upload(file, "video." + ext, type, (p) => { bar.firstElementChild.style.width = Math.max(8, p * 96) + "%"; m.textContent = `Enviando ${file.name}: ${Math.round(p * 100)}% de ${mb(file.size)}… não feche esta página.`; });
     const purl = pos && pos.blob ? await upload(pos.blob, "capa-video.jpg", "image/jpeg") : null;
     await patch({ video_url: url, video_poster_url: purl }); removeFiles(...old);
-    clearInterval(pulse); toast("Vídeo publicado. Já aparece no detalhe do prato."); openEditor(cur);
-  } catch (e) { clearInterval(pulse); bar.hidden = true; m.className = "msg err"; m.textContent = "Não foi possível enviar o vídeo: " + e.message; }
+    toast("Vídeo publicado. Já aparece no detalhe do prato."); openEditor(cur);
+  } catch (e) { bar.hidden = true; m.className = "msg err"; m.textContent = "Não foi possível enviar o vídeo: " + e.message; }
 }
 
 /* ============================================================ EDITOR DO SCAN */

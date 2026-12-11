@@ -1,8 +1,12 @@
-/* Conexão com o Supabase (cardápio, modelos 3D e vídeos).
-   A chave abaixo é a chave pública (anon): só permite ler o cardápio.
-   Alterações exigem login de um e-mail da tabela public.admins. */
+/* Conexão com o Neon (projeto "katsuya": cardápio, login do painel, fotos, vídeos e modelos 3D).
+   Nada aqui é segredo: o cardápio é público e qualquer alteração exige o login
+   de um e-mail da tabela public.admins (regras no próprio banco). */
 window.KATSUYA_CFG = {
-  supabaseUrl: "https://kuavadoxpinyxmbyixbq.supabase.co",
-  supabaseKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imt1YXZhZG94cGlueXhtYnlpeGJxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU4MDI3NTQsImV4cCI6MjExMTM3ODc1NH0.xkPsClct8jCa5mGOC2RYer7Ygyw1HC3I93EgivM6LiQ",
-  bucket: "midia"
+  /* URL do banco usada pelo SDK do Neon (ele deriva o login e a Data API) */
+  neonUrl: "https://ep-icy-moon-avsejqbj.c-11.us-east-1.aws.neon.tech/neondb",
+  authUrl: "https://ep-icy-moon-avsejqbj.neonauth.c-11.us-east-1.aws.neon.tech/neondb/auth",
+  dataApiUrl: "https://ep-icy-moon-avsejqbj.apirest.c-11.us-east-1.aws.neon.tech/neondb/rest/v1",
+  /* Function que libera o envio de arquivos (só admin) e endereço público do bucket "midia" */
+  midiaFn: "https://br-fragrant-moon-avl81hil-midia.compute.c-11.us-east-1.aws.neon.tech/",
+  storageBase: "https://br-fragrant-moon-avl81hil.storage.c-11.us-east-1.aws.neon.tech/midia/"
 };
