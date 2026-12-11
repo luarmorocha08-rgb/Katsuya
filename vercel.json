@@ -2,6 +2,10 @@
   "cleanUrls": true,
   "rewrites": [
     {
+      "source": "/api/neon-auth/:path*",
+      "destination": "/api/neon-auth?__p=:path*"
+    },
+    {
       "source": "/cardapio",
       "destination": "/index.html"
     }

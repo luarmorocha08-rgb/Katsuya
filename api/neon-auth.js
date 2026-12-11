@@ -9,12 +9,15 @@ const PASS = ["content-type", "cookie", "authorization", "accept", "accept-langu
 
 export default async function handler(req) {
   const url = new URL(req.url);
-  const path = url.pathname.replace(/^\/api\/neon-auth/, "") || "/";
+  // caminho original (/api/neon-auth/sign-in/email) ou o que a regra do vercel.json passou em __p
+  let path = url.pathname.startsWith("/api/neon-auth/") ? url.pathname.slice("/api/neon-auth".length) : "/" + (url.searchParams.get("__p") || "");
+  url.searchParams.delete("__p");
+  path = path.replace(/\/{2,}/g, "/");
   const headers = new Headers();
   for (const k of PASS) { const v = req.headers.get(k); if (v) headers.set(k, v); }
   if (!headers.has("origin")) headers.set("origin", url.origin);
 
-  const r = await fetch(NEON_AUTH + path + url.search, {
+  const r = await fetch(NEON_AUTH + path + (url.searchParams.toString() ? "?" + url.searchParams : ""), {
     method: req.method,
     headers,
     body: req.method === "GET" || req.method === "HEAD" ? undefined : await req.arrayBuffer(),
