@@ -17,6 +17,8 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { unzipSync, zipSync, strFromU8, strToU8 } from "three/addons/libs/fflate.module.js";
 
 import { createClient } from "./vendor/neon-js-0.10.2.mjs";
+import { startKoi } from "./koi.js";
+import { initExtras, mountDash, mountPedidos, mountReservas, mountRestaurante, startPedidosWatch, refreshResBadge, metricasCache } from "./admin-extra.js";
 
 const CFG = window.KATSUYA_CFG;
 // Login pelo próprio site (cookie de 1ª parte, funciona no Safari/iPhone) + Data API do Neon.
@@ -112,6 +114,7 @@ $("#loginForm").onsubmit = async (e) => {
     }
   } finally { $("#lGo").disabled = false; }
 };
+$("#naRetry").onclick = () => { booted = null; boot(); };
 $("#naOut").onclick = $("#out").onclick = async () => { try { await neon.auth.signOut(); } catch (e) {} booted = null; boot(); };
 
 /* JWT da sessão (vai para a Function de envio de arquivos) */
@@ -122,15 +125,38 @@ async function jwt() {
   return t;
 }
 
-let booted = null;
+let booted = null, koiTop = null;
+/* ---------- abas do painel ---------- */
+const TABS = { visao: mountDash, pedidos: mountPedidos, reservas: mountReservas, cardapio: null, restaurante: mountRestaurante };
+let tabAtual = null;
+function goTab(k) {
+  if (!(k in TABS)) k = "visao";
+  document.querySelectorAll("#nav [data-tab]").forEach((b) => b.classList.toggle("on", b.dataset.tab === k));
+  document.querySelectorAll("[data-tabsec]").forEach((t) => (t.hidden = t.dataset.tabsec !== k));
+  if (tabAtual !== k) { const sec = $("#tab-" + k); sec.style.animation = "none"; void sec.offsetWidth; sec.style.animation = ""; window.scrollTo(0, 0); }
+  tabAtual = k; if (TABS[k]) TABS[k]($("#tab-" + k));
+  if (location.hash.slice(1) !== k) history.replaceState(null, "", "#" + k);
+}
+$("#nav").onclick = (e) => { const b = e.target.closest("[data-tab]"); if (b) goTab(b.dataset.tab); };
+addEventListener("hashchange", () => { const k = location.hash.slice(1); if (booted && k in TABS && k !== tabAtual) goTab(k); });
+function badge(k, n) { const el = document.querySelector(`[data-badge="${k}"]`); if (!el) return; const was = el.textContent; el.hidden = !n; el.textContent = n > 99 ? "99+" : String(n || ""); if (n && was !== el.textContent) { el.style.animation = "none"; void el.offsetWidth; el.style.animation = ""; } }
 async function boot() {
   let data = null; try { ({ data } = await neon.auth.getSession()); } catch (e) {}
   const user = data?.user;
   if (!user) { booted = null; show("vLogin"); if (mode !== "codigo" && mode !== "esqueci") setMode("entrar"); return; }
   if (booted === user.id) return;
-  const { data: ok, error } = await neon.rpc("is_admin");
+  // logo após confirmar a conta o Neon às vezes leva alguns segundos para reconhecer o admin: tenta de novo antes de recusar
+  let ok = false, error = null;
+  for (let i = 0; i < 5 && ok !== true; i++) {
+    if (i) await new Promise((r) => setTimeout(r, 600 * i));
+    ({ data: ok, error } = await neon.rpc("is_admin"));
+  }
   if (error || ok !== true) { show("vNoAccess"); $("#naText").textContent = `O e-mail ${user.email} não está liberado para editar o cardápio.`; return; }
-  booted = user.id; $("#who").textContent = user.email; show("vApp"); await loadPratos();
+  booted = user.id; $("#who").textContent = user.email; show("vApp");
+  if (!koiTop) koiTop = startKoi($("#koiTop"), { pond: false });
+  initExtras({ neon, toast, esc, brl, $, abs: absUrl, badge, editPrato: (id) => { goTab("cardapio"); const p = pratos.find((x) => x.id === id); if (p) openEditor(p); } });
+  await loadPratos(); startPedidosWatch(); refreshResBadge();
+  goTab((location.hash.slice(1) in TABS) ? location.hash.slice(1) : "visao");
 }
 
 /* ============================================================ LISTA */
@@ -147,10 +173,22 @@ function renderList() {
   const l = pratos.filter((p) => (!catF || p.cat === catF) && (!q || p.nome.toLowerCase().includes(q)));
   $("#lista").innerHTML = l.map((p) => `<button class="li ${p.id === sel ? "on" : ""}" data-id="${esc(p.id)}">
     <span class="th">${p.img_url ? `<img src="${esc(absUrl(p.img_url))}" alt="" loading="lazy">` : esc(p.kj || p.nome[0])}</span>
-    <span class="tx"><b>${esc(p.nome)}</b><span>${brl(p.preco)} · ${esc((CATS.find((c) => c[0] === p.cat) || ["", p.cat])[1])}</span>
-    <span class="pills">${p.model_url ? '<span class="pill g">3D escaneado</span>' : p.p3d ? '<span class="pill">3D desenhado</span>' : ""}${p.video_url ? '<span class="pill r">Vídeo</span>' : ""}${p.visivel ? "" : '<span class="pill off">Oculto</span>'}</span></span></button>`).join("") || `<p class="help" style="color:var(--mute)">Nenhum prato encontrado.</p>`;
+    <span class="tx"><b>${esc(p.nome)}</b><span>${p.preco_promo != null ? `<s style="opacity:.6">${brl(p.preco)}</s> ${brl(p.preco_promo)}` : brl(p.preco)} · ${esc((CATS.find((c) => c[0] === p.cat) || ["", p.cat])[1])}</span>
+    <span class="pills">${p.disponivel === false ? '<span class="pill out">Esgotado</span>' : ""}${p.preco_promo != null ? '<span class="pill promo">Promoção</span>' : ""}${p.destaque ? '<span class="pill g">Destaque</span>' : ""}${p.model_url ? '<span class="pill g">3D escaneado</span>' : p.p3d ? '<span class="pill">3D desenhado</span>' : ""}${p.video_url ? '<span class="pill r">Vídeo</span>' : ""}${p.visivel ? "" : '<span class="pill off">Oculto</span>'}</span></span>
+    <span class="quick" title="${p.disponivel === false ? "Esgotado hoje: toque para voltar a vender" : "Disponível hoje: toque para marcar como esgotado"}"><span class="tgl ${p.disponivel === false ? "" : "on"}" data-tgl="${esc(p.id)}" role="switch" aria-checked="${p.disponivel !== false}" aria-label="Disponível hoje"></span></span></button>`).join("") || `<p class="help" style="color:var(--mute)">Nenhum prato encontrado.</p>`;
 }
-$("#lista").onclick = (e) => { const b = e.target.closest("[data-id]"); if (b) { const p = pratos.find((x) => x.id === b.dataset.id); openEditor(p); } };
+$("#lista").onclick = async (e) => {
+  const t = e.target.closest("[data-tgl]");
+  if (t) { // esgotado hoje / disponível, sem abrir o prato
+    e.stopPropagation(); const p = pratos.find((x) => x.id === t.dataset.tgl); const novo = p.disponivel === false;
+    t.classList.toggle("on", novo);
+    const { error } = await neon.from("pratos").update({ disponivel: novo }).eq("id", p.id);
+    if (error) { t.classList.toggle("on", !novo); toast("Não foi possível alterar: " + error.message, true); return; }
+    p.disponivel = novo; if (cur && cur.id === p.id) cur.disponivel = novo; renderList();
+    toast(novo ? `${p.nome} voltou ao cardápio.` : `${p.nome} marcado como esgotado hoje.`); return;
+  }
+  const b = e.target.closest("[data-id]"); if (b) { const p = pratos.find((x) => x.id === b.dataset.id); openEditor(p); }
+};
 $("#novo").onclick = () => openEditor(null);
 
 /* ============================================================ EDITOR */
@@ -164,14 +202,16 @@ function openEditor(p) {
   $("#ed").innerHTML = `
   <div class="edh"><button class="btn btn-ghost btn-sm back" id="voltar">← Pratos</button><h2>${novo ? "Novo prato" : esc(cur.nome)}</h2>
     ${novo ? "" : `<a class="btn btn-ghost btn-sm" href="./#cardapio" target="_blank" rel="noopener">Ver no cardápio</a>`}</div>
+  ${novo ? "" : statsHTML(cur.id)}
 
   <form class="box" id="fInfo">
     <h3>Informações</h3>
     <div class="row3"><label class="f">Nome do prato<input id="fNome" required value="${esc(cur.nome)}" placeholder="Ex.: Combinado Katsuya"></label>
       <label class="f">Preço (R$)<input id="fPreco" inputmode="decimal" required value="${String(cur.preco ?? "").replace(".", ",")}"></label>
       <label class="f">Categoria<select id="fCat">${CATS.map(([id, n]) => `<option value="${id}" ${id === cur.cat ? "selected" : ""}>${n}</option>`).join("")}</select></label></div>
-    <div class="row"><label class="f">Subtítulo<input id="fSub" value="${esc(cur.sub)}" placeholder="Ex.: 12 peças"></label>
-      <label class="f">Ideograma (aparece quando não há foto)<input id="fKj" value="${esc(cur.kj)}" maxlength="4" placeholder="Ex.: 餃子"></label></div>
+    <div class="row3"><label class="f">Subtítulo<input id="fSub" value="${esc(cur.sub)}" placeholder="Ex.: 12 peças"></label>
+      <label class="f">Preço promocional<input id="fPromo" inputmode="decimal" value="${cur.preco_promo != null ? String(cur.preco_promo).replace(".", ",") : ""}" placeholder="vazio = sem promoção"></label>
+      <label class="f">Ideograma (sem foto)<input id="fKj" value="${esc(cur.kj)}" maxlength="4" placeholder="Ex.: 餃子"></label></div>
     <label class="f">Descrição curta (lista do cardápio)<input id="fCurto" value="${esc(cur.curto)}" maxlength="140"></label>
     <label class="f">Descrição completa (detalhe do prato)<textarea id="fDesc">${esc(cur.descricao)}</textarea></label>
     <div class="row"><label class="f">Ingredientes (separe por vírgula)<input id="fIng" value="${esc((cur.ingredientes || []).join(", "))}"></label>
@@ -179,6 +219,8 @@ function openEditor(p) {
     <div class="row"><label class="f">Ordem no cardápio (menor aparece antes)<input id="fOrdem" type="number" value="${cur.ordem ?? 100}"></label>
       <label class="f">Modelo 3D desenhado (usado na Mesa 3D se não houver scan)<select id="fP3d">${P3D.map(([v, n]) => `<option value="${v}" ${v === (cur.p3d || "") ? "selected" : ""}>${n}</option>`).join("")}</select></label></div>
     <label class="switch"><input type="checkbox" id="fVis" ${cur.visivel ? "checked" : ""}> Mostrar no cardápio para os clientes</label>
+    <label class="switch"><input type="checkbox" id="fDisp" ${cur.disponivel !== false ? "checked" : ""}> Disponível hoje (desligado: aparece como "Esgotado hoje")</label>
+    <label class="switch"><input type="checkbox" id="fDest" ${cur.destaque ? "checked" : ""}> Destaque no topo do cardápio</label>
     <div class="actions"><button class="btn btn-gold" type="submit">${novo ? "Criar prato" : "Salvar informações"}</button>
       ${novo ? "" : `<button class="btn btn-red" type="button" id="apagar">Excluir prato</button>`}</div>
   </form>
@@ -188,6 +230,15 @@ function openEditor(p) {
   if (!novo) { $("#apagar").onclick = apagar; wireMidia(); }
 }
 
+function statsHTML(id) {
+  const m = metricasCache(); const r = m && (m.pratos || []).find((x) => x.id === id);
+  if (!r) return "";
+  const nfx = (v) => Number(v || 0).toLocaleString("pt-BR");
+  return `<section class="box"><h3>Desempenho <span class="n">últimos ${m.dias} dia(s), da Visão geral</span></h3><div class="pstats">
+    <span><b>${nfx(r.ver_prato)}</b>vezes aberto</span><span><b>${nfx(r.ver_3d)}</b>vistas em 3D</span><span><b>${nfx(r.abrir_ar)}</b>na mesa (AR)</span>
+    <span><b>${nfx(r.ver_video)}</b>vídeos vistos</span><span><b>${nfx(r.add_carrinho)}</b>colocado no pedido</span><span><b>${nfx(r.vendidos)}</b>vendidos</span><span><b>${brl(r.receita)}</b>receita</span></div></section>`;
+}
+
 async function saveInfo(e) {
   e.preventDefault();
   const preco = parseFloat($("#fPreco").value.replace(/\./g, "").replace(",", "."));
@@ -195,7 +246,10 @@ async function saveInfo(e) {
   const list = (v) => v.split(",").map((s) => s.trim()).filter(Boolean);
   const row = { nome: $("#fNome").value.trim(), preco, cat: $("#fCat").value, sub: $("#fSub").value.trim() || null, kj: $("#fKj").value.trim() || null,
     curto: $("#fCurto").value.trim() || null, descricao: $("#fDesc").value.trim() || null, ingredientes: list($("#fIng").value), tags: list($("#fTags").value),
-    ordem: parseInt($("#fOrdem").value || "100", 10), p3d: $("#fP3d").value || null, visivel: $("#fVis").checked };
+    ordem: parseInt($("#fOrdem").value || "100", 10), p3d: $("#fP3d").value || null, visivel: $("#fVis").checked,
+    disponivel: $("#fDisp").checked, destaque: $("#fDest").checked, preco_promo: null };
+  const pr = $("#fPromo").value.trim();
+  if (pr) { const v = parseFloat(pr.replace(/\./g, "").replace(",", ".")); if (isNaN(v) || v <= 0 || v >= preco) { toast("O preço promocional precisa ser menor que o preço normal.", true); $("#fPromo").focus(); return; } row.preco_promo = v; }
   let res;
   if (!cur.id) { row.id = slug(row.nome) + "-" + Math.random().toString(36).slice(2, 6); res = await neon.from("pratos").insert(row).select().single(); }
   else res = await neon.from("pratos").update(row).eq("id", cur.id).select().single();
@@ -271,7 +325,7 @@ function midiaHTML() {
       <li>Molho e caldo brilhante às vezes saem com falhas: escaneie com o prato recém-montado e sem vapor.</li>
       <li>Quando terminar o processamento, <b>exporte em GLB</b> (às vezes chamado glTF binário). Prefira a qualidade média: até uns 30 MB.</li>
       <li>Envie o arquivo aqui embaixo, ajuste o tamanho real e corte a mesa que veio junto. O painel gera sozinho as versões para iPhone e Android.</li></ol></details>
-    <div class="media" id="scCur"><div class="prev">${cur.model_url ? (cur.img_url ? `<img src="${esc(absUrl(cur.img_url))}" alt="Modelo publicado">` : "Modelo publicado") : "Sem modelo escaneado"}</div>
+    <div class="media" id="scCur"><div class="prev">${cur.model_url ? `<model-viewer class="mvprev" src="${esc(absUrl(cur.model_url))}" alt="Modelo 3D publicado" camera-controls auto-rotate rotation-per-second="18deg" shadow-intensity="1" environment-image="neutral" interaction-prompt="none" touch-action="pan-y"></model-viewer>` : "Sem modelo escaneado"}</div>
       <div style="display:grid;gap:10px;align-content:start">
         <p class="help">${cur.model_url ? `Este prato tem um modelo 3D publicado${cur.ios_url ? " (Android e iPhone)" : ""}. Envie um novo scan para substituir, ou abra o atual para ajustar.` : cur.p3d ? "Hoje este prato usa o modelo 3D desenhado. Ao publicar um scan, ele passa a usar o scan." : "Este prato ainda não tem 3D."}</p>
         <label class="drop" id="scDrop"><input type="file" accept=".glb,model/gltf-binary" id="scIn"><b>Escolher arquivo do scan (.glb)</b>Arraste aqui ou toque para escolher.</label>
@@ -565,3 +619,4 @@ async function jpegUsdz(u8) {
 
 /* ============================================================ INÍCIO */
 setMode("entrar"); boot();
+startKoi($("#koiLogin"), { pond: false });

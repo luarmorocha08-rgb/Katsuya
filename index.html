@@ -179,6 +179,14 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .btn3d{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:10px;padding:13px;border-radius:12px;border:1px solid rgba(248,178,34,.45);color:var(--gold2);font-weight:600;font-size:14px}
 .arhero{cursor:pointer}
 
+/* esgotado, promoção, aviso */
+.soldout{font-size:10px;font-weight:700;letter-spacing:.04em;padding:2px 7px;border-radius:999px;background:rgba(226,91,79,.15);border:1px solid rgba(226,91,79,.5);color:#ffb3ab}
+.old{color:var(--mute);text-decoration:line-through;font-weight:500;font-size:.85em;margin-right:6px}
+.is-out{opacity:.55}
+.is-out .add{background:#3a3433;pointer-events:none}
+.aviso{display:flex;align-items:center;justify-content:center;gap:10px;padding:9px max(16px,env(safe-area-inset-right,0px)) 9px max(16px,env(safe-area-inset-left,0px));background:linear-gradient(90deg,#a5121a,#e42227);color:#fff;font-size:13.5px;font-weight:600;text-align:center;line-height:1.4}
+.aviso svg{flex:none}
+
 /* vídeo do prato */
 .stage .pvideo{display:block;width:100%;height:min(66vh,560px);object-fit:contain;background:#000}
 .stabs{position:absolute;left:12px;top:12px;z-index:6;display:flex;gap:4px;padding:4px;border-radius:999px;background:rgba(16,16,16,.8);border:1px solid var(--line);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
@@ -343,6 +351,7 @@ body.menu-mode #menuApp{display:block}
 
 <!-- ======================================================= SITE -->
 <div id="site">
+  <div class="aviso" data-aviso hidden></div>
   <nav class="topnav">
     <div class="wrap">
       <a href="#inicio" class="brand"><img class="logo" src="assets/img/logo.png" alt="Katsuya Japanese Food"><div><b>Katsuya</b><small>Japanese Food</small></div></a>
@@ -462,6 +471,7 @@ body.menu-mode #menuApp{display:block}
           <label class="fld">Data<input name="data" type="date" required></label>
           <label class="fld">Horário<select name="hora" id="horaSel"></select></label>
           <label class="fld">Pessoas<select name="pessoas"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7 ou mais</option></select></label>
+          <label class="fld">WhatsApp (opcional)<input name="telefone" type="tel" inputmode="tel" autocomplete="tel" placeholder="(13) 99999-9999" maxlength="20"></label>
           <label class="fld">Ocasião<select name="ocasiao"><option>Nenhuma</option><option>Aniversário</option><option>Encontro</option><option>Trabalho</option></select></label>
           <button class="btn btn-red full" type="submit" style="border-radius:12px;padding:15px">Reservar pelo WhatsApp</button>
           <p class="note">🎂 Aniversariante? Selecione a ocasião e pergunte sobre as condições especiais.</p>
@@ -498,6 +508,7 @@ body.menu-mode #menuApp{display:block}
 
 <!-- ======================================================= CARDÁPIO DA MESA (QR) -->
 <div id="menuApp">
+  <div class="aviso" data-aviso hidden></div>
   <div class="app">
     <header>
       <div class="tbar">
@@ -648,6 +659,29 @@ try{mesa=new URLSearchParams(location.search).get("mesa")}catch(e){}
 function readHashMesa(){const m=location.hash.match(/^#mesa-(\d{1,3})$/);if(m)mesa=m[1]}
 function paintMesa(){if(!mesa)return;$("#mesaTag").innerHTML=`Mesa <em>${String(mesa).padStart(2,"0")}</em>`;$("#mesaIn").value=mesa}
 
+/* ---------- Neon: passe anônimo + Data API (ler cardápio, enviar pedidos/reservas/métricas) ---------- */
+let anonTok=null;
+async function anonToken(){
+  const c=window.KATSUYA_CFG;if(!c)throw new Error("sem config");
+  if(anonTok&&anonTok.exp>Date.now()/1000+30)return anonTok.token;
+  const t=await fetch(`${c.authUrl}/token/anonymous`);if(!t.ok)throw new Error("token "+t.status);
+  const j=await t.json();anonTok={token:j.token,exp:j.expires_at>1e12?j.expires_at/1000:j.expires_at};return j.token;
+}
+async function dbGet(path){const r=await fetch(`${KATSUYA_CFG.dataApiUrl}/${path}`,{headers:{Authorization:"Bearer "+await anonToken()}});if(!r.ok)throw new Error(r.status);return r.json()}
+async function db(table,row,keepalive=true){
+  const r=await fetch(`${KATSUYA_CFG.dataApiUrl}/${table}`,{method:"POST",keepalive,headers:{Authorization:"Bearer "+await anonToken(),"Content-Type":"application/json",Prefer:"return=minimal"},body:JSON.stringify(row)});
+  if(!r.ok)throw new Error(r.status);
+}
+let SESSAO="";try{SESSAO=sessionStorage.getItem("katsuya-s")||"";if(!SESSAO){SESSAO=Math.random().toString(36).slice(2)+Date.now().toString(36);sessionStorage.setItem("katsuya-s",SESSAO)}}catch(e){SESSAO=Math.random().toString(36).slice(2)}
+const evQ=[];let evT=null;
+function track(tipo,prato){
+  evQ.push({tipo,prato_id:prato||null,sessao:SESSAO,mesa:mesa?String(mesa).slice(0,10):null,origem:document.body.classList.contains("menu-mode")?"cardapio":"site"});
+  clearTimeout(evT);evT=setTimeout(flushEv,2500);
+}
+function flushEv(){if(!evQ.length||!window.KATSUYA_CFG)return;const lote=evQ.splice(0,evQ.length);db("eventos",lote).catch(()=>{})}
+addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")flushEv()});
+addEventListener("pagehide",flushEv);
+
 /* ---------- rotas: site × cardápio da mesa ---------- */
 function isMenuRoute(){return location.hash==="#cardapio"||/^#ar-[\w-]+$/.test(location.hash)||/^#mesa-\d+$/.test(location.hash)||/\/cardapio\/?$/.test(location.pathname)}
 let lastMode=null;
@@ -666,30 +700,33 @@ const H=new Date().getHours();$("#greet").textContent=H<12?"Bom dia":H<18?"Boa t
 
 /* ---------- renderizadores ---------- */
 function tagHTML(t){return t.map(x=>`<span class="tag">${x}</span>`).join("")}
+function priceHTML(it){return `${it.oldPrice?`<span class="old">${brl(it.oldPrice)}</span>`:""}${brl(it.price)}`}
 function cardPic(it){
   const src=it.img||it.videoPoster;
   return src?`<img src="${src}" alt="${it.name}" loading="lazy">`:`<span class="fkj">${it.kj||it.name[0]}</span>`;
 }
-function fcard(it){return `<button class="fcard" data-open="${it.id}">${it.video?`<span class="vbadge"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg>Vídeo</span>`:""}${it.model?`<span class="arbadge" data-ar="${it.id}" role="button" aria-label="Ver ${it.name} na minha mesa"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M12 22V12M21 7l-9 5-9-5"/></svg>Ver na mesa</span>`:""}
+function fcard(it){return `<button class="fcard ${it.soldOut?"is-out":""}" data-open="${it.id}">${it.video?`<span class="vbadge"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg>Vídeo</span>`:""}${it.model?`<span class="arbadge" data-ar="${it.id}" role="button" aria-label="Ver ${it.name} na minha mesa"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M12 22V12M21 7l-9 5-9-5"/></svg>Ver na mesa</span>`:""}
   ${cardPic(it)}<h3>${it.name}</h3><p>${it.short}</p>
-  <div class="row"><span class="price">${brl(it.price)}</span><span class="add" data-add="${it.id}" aria-label="Adicionar">+</span></div></button>`}
-function itemRow(it){return `<div class="item" data-open="${it.id}" role="button" tabindex="0">
+  <div class="row"><span class="price">${it.soldOut?`<span class="soldout">Esgotado hoje</span>`:priceHTML(it)}</span><span class="add" data-add="${it.id}" aria-label="Adicionar">+</span></div></button>`}
+function itemRow(it){return `<div class="item ${it.soldOut?"is-out":""}" data-open="${it.id}" role="button" tabindex="0">
   <div class="thumb">${it.img?`<img src="${it.img}" alt="" loading="lazy">`:`<span class="kj" style="${(it.kj||"").length>2?"font-size:18px":""}">${it.kj||it.name[0]}</span>`}${it.model?`<span class="ar">3D</span>`:""}${it.video?`<span class="vd">▶</span>`:""}</div>
-  <div class="txt"><h4>${it.name}</h4><p>${it.short}</p><div class="tags">${tagHTML(it.tags)}<span class="price" style="font-size:14px">${brl(it.price)}</span></div></div>
+  <div class="txt"><h4>${it.name}</h4><p>${it.short}</p><div class="tags">${tagHTML(it.tags)}${it.soldOut?`<span class="soldout">Esgotado hoje</span>`:`<span class="price" style="font-size:14px">${priceHTML(it)}</span>`}</div></div>
   <button class="add" data-add="${it.id}" aria-label="Adicionar">+</button></div>`}
 
+const isFeat=i=>!!(i.model||i.video||i.featured);
+function featured(match){return ITEMS.filter(i=>isFeat(i)&&match(i)).sort((a,b)=>(b.featured?1:0)-(a.featured?1:0))}
 let homeCat="sushi";
 function renderHome(){
-  $("#homeFeat").innerHTML=ITEMS.filter(i=>i.model||i.video).map(fcard).join("");
+  $("#homeFeat").innerHTML=featured(()=>true).map(fcard).join("");
   $("#homeTabs").innerHTML=CATS.filter(c=>c.id!=="ar").map(c=>`<button class="chip ${c.id===homeCat?"on":""}" data-hcat="${c.id}">${c.name}</button>`).join("");
-  $("#homeList").innerHTML=ITEMS.filter(i=>i.cat===homeCat&&!(i.model||i.video)).map(itemRow).join("")||`<p style="color:var(--mute);grid-column:1/-1;text-align:center">Veja os pratos em 3D acima.</p>`;
+  $("#homeList").innerHTML=ITEMS.filter(i=>i.cat===homeCat&&!isFeat(i)).map(itemRow).join("")||`<p style="color:var(--mute);grid-column:1/-1;text-align:center">Veja os pratos em 3D acima.</p>`;
 }
 let appCat="ar";
 function renderApp(){
   const q=$("#q").value.trim().toLowerCase();
   const match=it=>!q||(it.name+" "+it.short+" "+(it.ing||[]).join(" ")).toLowerCase().includes(q);
-  let html="";const feat=ITEMS.filter(i=>(i.model||i.video)&&match(i));
-  if(feat.length)html+=`<section id="a-ar"><h2>Em 3D e vídeo</h2><div class="feat">${feat.map(fcard).join("")}</div></section>`;
+  let html="";const feat=featured(match);
+  if(feat.length)html+=`<section id="a-ar"><h2>Destaques em 3D e vídeo</h2><div class="feat">${feat.map(fcard).join("")}</div></section>`;
   CATS.filter(c=>c.id!=="ar").forEach(c=>{const l=ITEMS.filter(i=>i.cat===c.id&&match(i));if(l.length)html+=`<section id="a-${c.id}"><h2>${c.name}</h2>${l.map(itemRow).join("")}</section>`});
   $("#appMenu").innerHTML=html;$("#empty").style.display=html?"none":"block";
 }
@@ -721,7 +758,8 @@ function updateCart(){
   syncMesa();
 }
 function openCart(){setMode(mesa?"mesa":"wa");openSheet($("#csheet"))}  // veio pelo QR da mesa → cozinha; senão → WhatsApp
-function add(id,q=1){cart[id]=(cart[id]||0)+q;updateCart();toast("Adicionado ao pedido")}
+function add(id,q=1){const it=ITEMS.find(i=>i.id===id);if(!it)return;if(it.soldOut){toast("Esgotado hoje. Escolha outro prato.");return}
+  cart[id]=(cart[id]||0)+q;updateCart();toast("Adicionado ao pedido");track("add_carrinho",id)}
 let tt;function toast(m){const el=$("#toast");el.textContent=m;el.classList.add("show");clearTimeout(tt);tt=setTimeout(()=>el.classList.remove("show"),1800)}
 
 /* ---------- AR direto: o prato aparece na mesa do cliente com um toque ---------- */
@@ -737,7 +775,7 @@ async function goAR(id){
   prepAR(it);
   if(!isPhone){showQR(it);return}
   try{await customElements.whenDefined("model-viewer");if(arMv.updateComplete)await arMv.updateComplete}catch(e){}
-  if(arMv.canActivateAR){arMv.activateAR();return}
+  if(arMv.canActivateAR){track("abrir_ar",id);arMv.activateAR();return}
   toast("Este celular não abriu a câmera. Veja o prato em 3D.");openItem(id);
 }
 arMv.addEventListener("ar-status",e=>{if(e.detail.status==="failed"){toast("Não foi possível abrir a câmera neste celular");}});
@@ -760,8 +798,9 @@ document.addEventListener("pointerdown",e=>{const a=e.target.closest("[data-ar]"
 function showStage(it,mode){
   const tabs=it.model&&it.video?`<div class="stabs" role="tablist"><button data-stage="video" class="${mode==="video"?"on":""}"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg>Vídeo</button><button data-stage="3d" class="${mode==="3d"?"on":""}">3D</button></div>`:"";
   if(mode==="video"){
+    track("ver_video",it.id);
     $("#mvslot").innerHTML=tabs+`<video class="pvideo" src="${it.video}" ${it.videoPoster?`poster="${it.videoPoster}"`:""} playsinline autoplay muted loop controls preload="auto" aria-label="Vídeo do prato ${it.name}"></video>`;
-  }else{putViewer(it.model,`${it.name} em 3D`,"20deg 62deg auto",it.ios);if(tabs)$("#mvslot").insertAdjacentHTML("afterbegin",tabs)}
+  }else{track("ver_3d",it.id);putViewer(it.model,`${it.name} em 3D`,"20deg 62deg auto",it.ios);if(tabs)$("#mvslot").insertAdjacentHTML("afterbegin",tabs)}
   $("#mvslot").dataset.item=it.id;
 }
 
@@ -778,7 +817,7 @@ function putViewer(src,alt,orbit,ios){
   const mv=$("#mv");
   mv.addEventListener("progress",e=>{const b=mv.querySelector(".progress i");if(b){b.style.width=(e.detail.totalProgress*100)+"%";if(e.detail.totalProgress>=1)setTimeout(()=>b.parentNode.style.opacity=0,300)}});
   mv.addEventListener("load",()=>{if(!mv.canActivateAR){const n=$("#noar");if(n)n.style.display="block"}});
-  mv.addEventListener("ar-status",e=>{if(e.detail.status==="failed")toast("Não foi possível abrir o AR neste aparelho")});
+  mv.addEventListener("ar-status",e=>{if(e.detail.status==="session-started")track("abrir_ar",$("#mvslot").dataset.item||null);if(e.detail.status==="failed")toast("Não foi possível abrir o AR neste aparelho")});
 }
 function openSheet(el){$("#scrim").classList.add("show");el.classList.add("show");document.body.classList.add("lock")}
 function closeSheets(){document.querySelectorAll(".sheet").forEach(s=>s.classList.remove("show"));$("#scrim").classList.remove("show");document.body.classList.remove("lock");
@@ -789,15 +828,15 @@ function openItem(id){
   if(hasStage){$("#stage").style.display="";showStage(it,it.video?"video":"3d")}
   else{$("#stage").style.display="none";$("#mvslot").innerHTML=""}
   $("#detail").innerHTML=`${hasStage?"":`<div style="height:36px"></div><button class="close" data-close aria-label="Fechar" style="top:4px;right:16px"><svg width="16" height="16" viewBox="0 0 24 24" stroke="#fff" stroke-width="2.4"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`}
-    <h3>${it.name}</h3><div class="sub">${it.sub||CATS.find(c=>c.id===it.cat).name}</div><p class="desc">${it.desc||it.short}</p>
+    <h3>${it.name}</h3><div class="sub">${it.sub||(CATS.find(c=>c.id===it.cat)||{name:""}).name}${it.oldPrice&&!it.soldOut?` · <span class="old">${brl(it.oldPrice)}</span><b style="color:var(--gold2)">${brl(it.price)}</b>`:""}</div><p class="desc">${it.desc||it.short}</p>
     ${it.nutri?`<div class="nutri">${it.nutri.map(([a,b])=>`<div><b>${a}</b><span>${b}</span></div>`).join("")}</div>`:""}
     ${it.ing?`<div class="ing">${it.ing.map(x=>`<span>${x}</span>`).join("")}</div>`:""}
     <div class="buy"><div class="qty"><button id="qm">−</button><b id="qv">1</b><button id="qp">+</button></div>
-    <button class="cta" id="qa"><span>Adicionar</span><span id="qt">${brl(it.price)}</span></button></div>`;
+    ${it.soldOut?`<button class="cta" disabled style="background:#3a3433;justify-content:center">Esgotado hoje</button>`:`<button class="cta" id="qa"><span>Adicionar</span><span id="qt">${brl(it.price)}</span></button>`}</div>`;
   const upd=()=>{$("#qv").textContent=q;$("#qt").textContent=brl(it.price*q)};
   $("#qm").onclick=()=>{if(q>1){q--;upd()}};$("#qp").onclick=()=>{q++;upd()};
-  $("#qa").onclick=()=>{add(it.id,q);closeSheets()};
-  $("#dsheet").scrollTop=0;openSheet($("#dsheet"));
+  if($("#qa"))$("#qa").onclick=()=>{add(it.id,q);closeSheets()};
+  $("#dsheet").scrollTop=0;openSheet($("#dsheet"));track("ver_prato",it.id);
 }
 
 /* ---------- mesa 3D (three.js, carregada sob demanda) ---------- */
@@ -824,7 +863,7 @@ function renderMesaAdd(){
   const h=ITEMS.map(it=>`<button data-add="${it.id}"><i>+</i>${it.name}<small>${brl(it.price)}</small></button>`).join("");
   $("#m3dAdd").innerHTML=h;$("#m3dAddApp").innerHTML=h;
 }
-function openMesaSheet(){closeSheets();openSheet($("#msheet"));loadMesa().then(()=>syncMesa())}
+function openMesaSheet(){closeSheets();openSheet($("#msheet"));track("mesa3d");loadMesa().then(()=>syncMesa())}
 async function openMesaAR(btn){
   const m=await loadMesa();if(!m)return;
   btn.disabled=true;btn.style.opacity=.7;
@@ -834,7 +873,7 @@ async function openMesaAR(btn){
     if(isPhone){ // tenta abrir a câmera direto com o pedido inteiro
       arMv.removeAttribute("ios-src");arMv.setAttribute("src",arUrl);
       try{if(arMv.updateComplete)await arMv.updateComplete}catch(e){}
-      if(arMv.canActivateAR){arMv.activateAR();return}
+      if(arMv.canActivateAR){track("abrir_ar");arMv.activateAR();return}
     }
     closeSheets();
     setTimeout(()=>{
@@ -848,6 +887,7 @@ async function openMesaAR(btn){
   finally{btn.disabled=false;btn.style.opacity=""}
 }
 const mesaIO=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)){loadMesa();mesaIO.disconnect()}},{rootMargin:"400px 0px"});
+new IntersectionObserver((es,o)=>{if(es.some(e=>e.isIntersecting)){track("mesa3d");o.disconnect()}},{threshold:.5}).observe($("#mesaStage"));
 mesaIO.observe($("#mesaStage"));
 
 /* ---------- eventos ---------- */
@@ -872,18 +912,27 @@ $("#scrim").onclick=closeSheets;
 $("#cartbar").onclick=openCart;
 ["waNome","waEnd","waObs"].forEach(id=>$("#"+id).addEventListener("input",updateWaLink));
 $("#waTipo").addEventListener("change",updateWaLink);
+const orderItems=()=>cartLines().map(([it,q])=>({id:it.id,qtd:q}));
 $("#sendWa").addEventListener("click",e=>{
   if(!$("#waNome").value.trim()){e.preventDefault();$("#waNome").focus();toast("Informe seu nome");return}
   if($("#waTipo").value==="Delivery"&&!$("#waEnd").value.trim()){e.preventDefault();$("#waEnd").focus();toast("Informe o endereço de entrega");return}
+  // registra o pedido no painel (o cliente segue para o WhatsApp sem esperar)
+  db("pedidos",{origem:"whatsapp",cliente:$("#waNome").value.trim().slice(0,80),tipo:$("#waTipo").value,endereco:$("#waEnd").value.trim().slice(0,200)||null,obs:$("#waObs").value.trim().slice(0,300)||null,itens:orderItems(),total:0,sessao:SESSAO}).catch(()=>{});
+  track("pedido");
   setTimeout(()=>{for(const k in cart)delete cart[k];updateCart();closeSheets()},400);
 });
-$("#sendKitchen").onclick=()=>{
-  const n=$("#mesaIn").value.trim();
+$("#sendKitchen").onclick=async()=>{
+  const n=$("#mesaIn").value.trim().slice(0,10);
   if(!n){$("#mesaIn").focus();toast("Informe o número da mesa");return}
   mesa=n;paintMesa();
-  /* Integração real (ex.: Neon → painel da cozinha) entra aqui. Na demo, apenas confirma. */
-  for(const k in cart)delete cart[k];updateCart();closeSheets();
-  toast(`Pedido da mesa ${String(n).padStart(2,"0")} enviado para a cozinha`);
+  const b=$("#sendKitchen");b.disabled=true;b.textContent="Enviando…";
+  try{
+    await db("pedidos",{origem:"mesa",mesa:n,itens:orderItems(),total:0,obs:null,sessao:SESSAO});
+    track("pedido");
+    for(const k in cart)delete cart[k];updateCart();closeSheets();
+    toast(`Pedido da mesa ${String(n).padStart(2,"0")} enviado para a cozinha`);
+  }catch(e){toast("Não foi possível enviar agora. Chame o garçom ou tente de novo.")}
+  finally{b.disabled=false;b.textContent="Enviar para a cozinha"}
 };
 $("#q").addEventListener("input",renderApp);
 
@@ -896,7 +945,7 @@ secs.forEach(id=>{const el=document.getElementById(id);if(el)spy.observe(el)});
 
 /* ---------- contato, horários, reserva ---------- */
 function toMin(s){const[h,m]=s.split(":").map(Number);return h*60+m}
-(function info(){
+function renderInfo(){
   const now=new Date(),d=now.getDay(),m=now.getHours()*60+now.getMinutes();
   const ic={pin:'<path d="M12 21s-7-6.2-7-11a7 7 0 1 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',wa:'<path d="M3 21l1.6-4.7A8.5 8.5 0 1 1 8 19.6z"/>',ig:'<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1"/>'};
   const svg=p=>`<span class="ic"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">${p}</svg></span>`;
@@ -915,12 +964,15 @@ function toMin(s){const[h,m]=s.split(":").map(Number);return h*60+m}
   $("#waDirect").href=wa("Olá! Quero fazer um pedido para delivery/retirada.");
   $("#fAddr").textContent=INFO.endereco;$("#yr").textContent=now.getFullYear();
   let opts="";for(let t=toMin("11:30");t<=toMin("23:00");t+=30)opts+=`<option>${String(Math.floor(t/60)).padStart(2,"0")}:${String(t%60).padStart(2,"0")}</option>`;
-  $("#horaSel").innerHTML=opts;$("#horaSel").value="20:00";
-  const dt=$("#resForm [name=data]");const iso=new Date(now-now.getTimezoneOffset()*6e4).toISOString().slice(0,10);dt.min=iso;dt.value=iso;
-})();
+  const prev=$("#horaSel").value;$("#horaSel").innerHTML=opts;$("#horaSel").value=prev||"20:00";
+  const dt=$("#resForm [name=data]");const iso=new Date(now-now.getTimezoneOffset()*6e4).toISOString().slice(0,10);dt.min=iso;if(!dt.value)dt.value=iso;
+}
+renderInfo();
 $("#resForm").addEventListener("submit",e=>{
   e.preventDefault();const f=new FormData(e.target);const [y,mo,da]=f.get("data").split("-");
   const txt=`Olá! Gostaria de reservar uma mesa no ${INFO.nome}.\nNome: ${f.get("nome")}\nData: ${da}/${mo}/${y}\nHorário: ${f.get("hora")}\nPessoas: ${f.get("pessoas")}\nOcasião: ${f.get("ocasiao")}`;
+  db("reservas",{nome:String(f.get("nome")).slice(0,80),data:f.get("data"),hora:f.get("hora"),pessoas:f.get("pessoas"),ocasiao:f.get("ocasiao"),telefone:String(f.get("telefone")||"").trim().slice(0,20)||null}).catch(()=>{});
+  track("reserva");
   const o=$("#resOut");o.style.display="block";
   o.innerHTML=`Reserva para <b>${da}/${mo} às ${f.get("hora")}</b>, ${f.get("pessoas")} pessoa(s). <a href="${wa(txt)}" target="_blank" rel="noopener">Abrir WhatsApp e enviar →</a>`;
 });
@@ -998,9 +1050,11 @@ const M=id=>ITEMS.find(i=>i.id===id).model;
 $("#mini3d").innerHTML=`<model-viewer src="${M("lamen")}" alt="Lámen em 3D" camera-controls disable-zoom touch-action="pan-y" auto-rotate rotation-per-second="12deg" interaction-prompt="none" shadow-intensity="1.2" exposure="1.1" environment-image="neutral" camera-orbit="0deg 62deg auto"></model-viewer>`;
 
 renderHome();renderApp();renderAppChips();renderMesaAdd();route();
+setTimeout(()=>track("visita"),800);
 
 /* ---------- cardápio vivo: lê os pratos do painel (Neon) ---------- */
-function fromRow(r){return {id:r.id,cat:r.cat,name:r.nome,sub:r.sub||"",price:Number(r.preco)||0,short:r.curto||"",desc:r.descricao||"",kj:r.kj||"",
+function fromRow(r){const promo=r.preco_promo!=null&&Number(r.preco_promo)<Number(r.preco);
+  return {id:r.id,cat:r.cat,name:r.nome,sub:r.sub||"",price:promo?Number(r.preco_promo):Number(r.preco)||0,oldPrice:promo?Number(r.preco):null,soldOut:r.disponivel===false,featured:!!r.destaque,short:r.curto||"",desc:r.descricao||"",kj:r.kj||"",
   tags:r.tags||[],ing:r.ingredientes&&r.ingredientes.length?r.ingredientes:null,nutri:r.nutri||null,img:r.img_url||"",model:r.model_url||null,ios:r.ios_url||null,
   video:r.video_url||null,videoPoster:r.video_poster_url||null,p3d:r.p3d||null}}
 function applyMenu(rows){
@@ -1010,17 +1064,22 @@ function applyMenu(rows){
   if(!ITEMS.some(i=>i.cat===homeCat))homeCat=(ITEMS[0]||{}).cat||homeCat;
   renderHome();renderApp();renderAppChips();renderMesaAdd();route();
 }
-(async function liveMenu(){
+function applyConfig(cfg){
+  if(!cfg)return;
+  Object.assign(INFO,cfg.info||{});INFO.horarios=cfg.horarios||null;renderInfo();
+  const on=!!(cfg.aviso_ativo&&cfg.aviso);
+  document.querySelectorAll("[data-aviso]").forEach(el=>{el.hidden=!on;el.innerHTML="";if(!on)return;
+    el.innerHTML=`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg><span></span>`;
+    el.querySelector("span").textContent=cfg.aviso});
+}
+(async function liveData(){
   const c=window.KATSUYA_CFG;if(!c)return;
   try{const saved=JSON.parse(localStorage.getItem("katsuya-menu")||"null");if(saved)applyMenu(saved)}catch(e){}
+  try{const saved=JSON.parse(localStorage.getItem("katsuya-config")||"null");if(saved)applyConfig(saved)}catch(e){}
   try{
-    // Neon: passe anônimo do login gerenciado + Data API (somente leitura do cardápio)
-    const t=await fetch(`${c.authUrl}/token/anonymous`);if(!t.ok)throw new Error("token "+t.status);
-    const {token}=await t.json();
-    const r=await fetch(`${c.dataApiUrl}/pratos?select=*&visivel=eq.true&order=ordem.asc,nome.asc`,{headers:{Authorization:"Bearer "+token}});
-    if(!r.ok)throw new Error(r.status);
-    const rows=await r.json();applyMenu(rows);
-    try{localStorage.setItem("katsuya-menu",JSON.stringify(rows))}catch(e){}
+    const [rows,cfg]=await Promise.all([dbGet("pratos?select=*&visivel=eq.true&order=ordem.asc,nome.asc"),dbGet("site_config?select=info,horarios,aviso,aviso_ativo&id=eq.1").then(r=>r[0]).catch(()=>null)]);
+    applyMenu(rows);applyConfig(cfg);
+    try{localStorage.setItem("katsuya-menu",JSON.stringify(rows));if(cfg)localStorage.setItem("katsuya-config",JSON.stringify(cfg))}catch(e){}
   }catch(e){console.info("Cardápio do painel indisponível, usando o cardápio embutido.",e)}
 })();
 </script>

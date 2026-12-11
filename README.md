@@ -34,8 +34,19 @@ Qualquer servidor estático, por exemplo `python3 -m http.server` e abra `http:/
 - Editor do scan: gira, ajusta ao tamanho real (cm), corta a mesa que vem junto no scan, ajusta o brilho e publica
   GLB (Android/site), USDZ (iPhone, texturas JPEG alinhadas) e a foto do cardápio.
 
+## Painel: abas
+- **Visão geral**: faturamento, pedidos, ticket médio, visitas, conversão, AR, vídeos e reservas (com comparação ao período anterior),
+  gráficos por dia e por hora, funil do clique ao pedido e ranking dos pratos. Dados da função SQL `public.metricas(dias)`.
+- **Pedidos**: quadro ao vivo (novo → preparando → pronto → entregue), aviso sonoro e notificação. Pedidos da mesa (QR) e do WhatsApp.
+- **Reservas**: as reservas do site, para confirmar, marcar chegada ou cancelar (botão de WhatsApp quando o cliente deixa o número).
+- **Cardápio**: pratos, "esgotado hoje" num toque, preço promocional, destaque, foto, vídeo, scan 3D e desempenho de cada prato.
+- **Restaurante**: dados, WhatsApp, horários por dia, aviso no topo do site, número de mesas e QR Codes para imprimir.
+
 ## Backend: Neon (projeto `katsuya`, região aws-us-east-1)
-- **Postgres**: tabelas `pratos` e `admins`. O site lê o cardápio pela **Data API** com um passe anônimo
+- **Postgres**: tabelas `pratos`, `admins`, `site_config`, `pedidos`, `reservas` e `eventos` (uso do site, para as métricas).
+  O gatilho `pedido_preparar` recalcula itens e total de cada pedido a partir do cardápio (o navegador não define preço).
+  Depois de criar tabelas ou colunas, atualize o cache da Data API (Console → Data API → Refresh schema cache).
+- Tabelas `pratos` e `admins` desde a primeira versão. O site lê o cardápio pela **Data API** com um passe anônimo
   (`/token/anonymous` do login gerenciado); só o papel `authenticated` + admin pode escrever (RLS).
 - **Object Storage**: bucket público `midia` (fotos, vídeos e modelos em `pratos/<id>/...`).
 - **Function `midia`** (`neon/functions/midia/index.mjs`, sem dependências): confere o login pela Data API
