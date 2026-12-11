@@ -5,9 +5,9 @@ window.KATSUYA_CFG = {
   /* URL do banco usada pelo SDK do Neon (ele deriva o login e a Data API) */
   neonUrl: "https://ep-icy-moon-avsejqbj.c-11.us-east-1.aws.neon.tech/neondb",
   authUrl: "https://ep-icy-moon-avsejqbj.neonauth.c-11.us-east-1.aws.neon.tech/neondb/auth",
-  /* Login do painel pelo próprio site (a Vercel repassa para o Neon — ver vercel.json).
+  /* Login do painel pelo próprio site (função da Vercel em api/neon-auth repassa para o Neon).
      Assim o cookie da sessão é do site e o Safari do iPhone não o bloqueia. */
-  authProxy: "/neon-auth",
+  authProxy: "/api/neon-auth",
   dataApiUrl: "https://ep-icy-moon-avsejqbj.apirest.c-11.us-east-1.aws.neon.tech/neondb/rest/v1",
   /* Function que libera o envio de arquivos (só admin) e endereço público do bucket "midia" */
   midiaFn: "https://br-fragrant-moon-avl81hil-midia.compute.c-11.us-east-1.aws.neon.tech/",
