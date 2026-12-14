@@ -142,8 +142,10 @@ function kpis(root, d) {
   items.forEach(([, v, , f], i) => countUp(root.querySelector(`[data-v="${i}"]`), Number(v) || 0, f));
   // origem dos pedidos (mesa × WhatsApp) — números, sem gráfico de duas cores
   const tot = (a.pedidos_mesa || 0) + (a.pedidos_whatsapp || 0);
-  root.querySelector("#dK").insertAdjacentHTML("beforeend", `<div class="kpi wide" style="--d:400ms"><span class="kn">De onde vêm os pedidos</span>
-    <div class="split"><div><b>${nf(a.pedidos_mesa || 0)}</b><small>na mesa (QR Code) · ${nf(pct(a.pedidos_mesa, tot), 0)}%</small></div><div><b>${nf(a.pedidos_whatsapp || 0)}</b><small>delivery/retirada (WhatsApp) · ${nf(pct(a.pedidos_whatsapp, tot), 0)}%</small></div></div></div>`);
+  root.querySelector("#dK").insertAdjacentHTML("beforeend", `<div class="kpi half" style="--d:400ms"><span class="kn">De onde vêm os pedidos</span>
+    <div class="split"><div><b>${nf(a.pedidos_mesa || 0)}</b><small>na mesa (QR Code) · ${nf(pct(a.pedidos_mesa, tot), 0)}%</small></div><div><b>${nf(a.pedidos_whatsapp || 0)}</b><small>delivery/retirada (WhatsApp) · ${nf(pct(a.pedidos_whatsapp, tot), 0)}%</small></div></div></div>
+    <div class="kpi half" style="--d:450ms"><span class="kn">Pediram rota até o restaurante</span><b data-rota>0</b><small>toques em "Como chegar" (Google Maps ou Waze)</small>${b.rotas ? `<span class="dl ${(a.rotas || 0) >= b.rotas ? "up" : "down"}">${nf(Math.abs((((a.rotas || 0) - b.rotas) / b.rotas) * 100))}% vs ${per}</span>` : `<span class="dl neu">${a.rotas ? "novo no período" : "sem dados ainda"}</span>`}</div>`);
+  countUp(root.querySelector("[data-rota]"), Number(a.rotas) || 0, (v) => nf(v));
 }
 
 function charts(root, d, anim) {

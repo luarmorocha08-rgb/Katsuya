@@ -70,7 +70,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 @media (prefers-reduced-motion:reduce){.ripple{animation:none}}
 
 /* atalhos estilo app */
-.quick{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:-6px;padding-bottom:10px}
+.quick{position:relative;z-index:2;display:grid;grid-template-columns:repeat(4,1fr);gap:12px;padding:4px 0 10px}
 .qa{display:flex;align-items:center;gap:14px;padding:16px;border-radius:16px;background:var(--bg2);border:1px solid var(--line);transition:border-color .2s}
 .qa:hover{border-color:var(--gold)}
 .qa .ic{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:rgba(248,178,34,.12);color:var(--gold);flex:none}
@@ -345,6 +345,74 @@ body.menu-mode #menuApp{display:block}
   .qa{padding:14px;gap:10px}
   .qa .ic{width:38px;height:38px}
 }
+
+/* ================= COMO CHEGAR ================= */
+.rota{display:grid;grid-template-columns:1.25fr 1fr;border-radius:20px;overflow:hidden;border:1px solid var(--line);background:var(--bg2);margin-bottom:16px}
+.rmap{position:relative;min-height:260px;background:radial-gradient(70% 70% at 50% 50%,#2a2222,#151313)}
+.rmap iframe{position:absolute;inset:0;width:100%;height:100%;border:0;filter:grayscale(.35) contrast(1.05)}
+.rmap .pin{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-46px 0 0 -23px;color:var(--red);animation:pinbob 2.2s ease-in-out infinite;pointer-events:none}
+.rmap.loaded .pin{display:none}
+@keyframes pinbob{50%{transform:translateY(-8px)}}
+.rbody{padding:24px;display:flex;flex-direction:column;gap:10px;justify-content:center}
+.rbody h3{font-family:"Shippori Mincho";font-size:24px;margin:0}
+.rbody p{margin:0;color:#c9bdac;line-height:1.55;font-size:14.5px}
+.rbtns{display:grid;gap:10px;margin-top:6px}
+.rbtns .btn{width:100%;border-radius:14px;padding:14px 18px}
+.rbtns small{color:var(--mute);font-size:12px;text-align:center}
+@media (max-width:900px){.rota{grid-template-columns:1fr}.rmap{min-height:220px}}
+
+/* ================= INTERAÇÕES E ANIMAÇÕES ================= */
+.btn,.qa,.chip,.add,.crow,.cta,.seg button,.m3d-add button,.btn3d,.arbadge,.cartbar{position:relative;overflow:hidden;isolation:isolate}
+.arbadge{position:absolute}.cartbar{position:fixed}
+.btn,.qa,.chip,.add,.crow,.cta,.seg button,.m3d-add button,.btn3d,.close,.item,.fcard{transition:transform .2s cubic-bezier(.2,.8,.2,1),box-shadow .25s ease,border-color .2s,background-color .2s,color .2s}
+.qa .ic,.crow .ic,.crow .go,.add,.chip{transition:transform .35s cubic-bezier(.3,1.5,.5,1),color .2s,background-color .2s,border-color .2s}
+/* ondinha que sai do ponto do toque */
+.rip{position:absolute;border-radius:50%;pointer-events:none;transform:scale(0);opacity:.32;background:currentColor;animation:ripple .6s ease-out forwards;z-index:-1}
+@keyframes ripple{to{transform:scale(1);opacity:0}}
+/* brilho que passa nos botões dourados */
+.btn-gold::after{content:"";position:absolute;top:0;bottom:0;left:-70%;width:45%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.55),transparent);transform:skewX(-20deg);animation:shine 5s ease-in-out infinite;pointer-events:none;z-index:1}
+@keyframes shine{0%,72%{left:-70%}100%{left:130%}}
+/* ícone pula no toque */
+.bump{animation:bump .45s cubic-bezier(.3,1.6,.5,1)}
+@keyframes bump{30%{transform:scale(1.28) rotate(-8deg)}60%{transform:scale(.92) rotate(3deg)}}
+/* bolinha voando até o pedido */
+.flydot{position:fixed;z-index:100;left:0;top:0;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:var(--gold);box-shadow:0 0 0 5px rgba(248,178,34,.25),0 6px 16px rgba(0,0,0,.4);pointer-events:none}
+.cartbar.pulse{animation:cartpulse .55s ease}
+.cartbar.pulse .n{animation:bump .5s cubic-bezier(.3,1.6,.5,1)}
+@keyframes cartpulse{40%{box-shadow:0 12px 34px rgba(0,0,0,.45),0 0 0 7px rgba(248,178,34,.35)}}
+/* barra inferior: marcador e ícone ativo */
+.tabbar a{position:relative;transition:color .2s}
+.tabbar a::before{content:"";position:absolute;top:-6px;left:50%;width:0;height:3px;border-radius:0 0 3px 3px;background:var(--gold2);transform:translateX(-50%);transition:width .35s cubic-bezier(.3,1.4,.5,1)}
+.tabbar a.on::before{width:26px}
+.tabbar a.on svg{animation:bump .45s cubic-bezier(.3,1.6,.5,1)}
+/* aparecer ao rolar */
+.rv{opacity:0;transform:translateY(22px);transition:opacity .6s ease var(--rd,0ms),transform .6s cubic-bezier(.2,.8,.2,1) var(--rd,0ms)}
+.rv.in{opacity:1;transform:none}
+/* movimento ao passar o mouse e ao tocar (depois de .rv para ter prioridade) */
+@media (hover:hover){
+  .btn:hover,.qa:hover,.crow:hover,.btn3d:hover,.m3d-add button:hover{transform:translateY(-2px)}
+  .btn-gold:hover{box-shadow:0 10px 26px rgba(248,178,34,.3)}
+  .btn-red:hover,.cta:hover{box-shadow:0 10px 26px rgba(228,34,39,.3)}
+  .qa:hover{box-shadow:0 12px 30px rgba(0,0,0,.35)}
+  .qa:hover .ic,.crow:hover .ic{transform:rotate(-8deg) scale(1.1)}
+  .crow:hover .go{transform:translateX(5px);color:var(--gold2)}
+  .fcard:hover{transform:translateY(-5px);box-shadow:0 20px 44px rgba(0,0,0,.45)}
+  .add:hover{transform:scale(1.12) rotate(90deg)}
+  .chip:hover{border-color:var(--gold);color:var(--ink)}
+  .item:hover{background:rgba(255,255,255,.02)}
+}
+.btn:active,.qa:active,.crow:active,.cta:active,.btn3d:active,.chip:active,.seg button:active,.m3d-add button:active{transform:scale(.95)}
+.fcard:active{transform:scale(.98)}
+.item:active{transform:scale(.985)}
+.add:active{transform:scale(.82)}
+.close:active{transform:scale(.88)}
+@media (prefers-reduced-motion:reduce){
+  .rip,.flydot,.btn-gold::after{display:none}
+  .rv{opacity:1;transform:none;transition:none}
+  .bump,.tabbar a.on svg,.cartbar.pulse,.cartbar.pulse .n,.rmap .pin{animation:none}
+  .btn,.qa,.chip,.add,.crow,.cta,.fcard,.item{transition:none}
+  .btn:active,.qa:active,.crow:active,.cta:active,.fcard:active,.item:active,.add:active{transform:none}
+}
 </style>
 </head>
 <body>
@@ -396,7 +464,7 @@ body.menu-mode #menuApp{display:block}
       <a class="qa main" href="#menu"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16v16H4z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></span><span><b>Cardápio</b><small>Pratos e preços</small></span></a>
       <a class="qa" href="#delivery"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg></span><span><b>Delivery</b><small>Peça pelo WhatsApp</small></span></a>
       <a class="qa" href="#reservas"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span><span><b>Reservas</b><small>Garanta sua mesa</small></span></a>
-      <a class="qa" href="#visite"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6.2-7-11a7 7 0 1 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></span><span><b>Como chegar</b><small>Endereço e contato</small></span></a>
+      <a class="qa" id="qaRota" href="#visite" target="_blank" rel="noopener" data-rota="atalho"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6.2-7-11a7 7 0 1 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></span><span><b>Como chegar</b><small>Rota no Google Maps</small></span></a>
     </div>
   </div>
 
@@ -484,6 +552,7 @@ body.menu-mode #menuApp{display:block}
   <section class="sec" id="visite">
     <div class="wrap">
       <div class="head"><div class="label">Localização</div><h2>Esperamos você <em>à mesa</em></h2></div>
+      <div class="rota" id="rota"></div>
       <div class="visit">
         <div id="contact"></div>
         <div class="hoursbox"><h3>Horário de funcionamento</h3><div id="hours"></div></div>
@@ -759,7 +828,7 @@ function updateCart(){
 }
 function openCart(){setMode(mesa?"mesa":"wa");openSheet($("#csheet"))}  // veio pelo QR da mesa → cozinha; senão → WhatsApp
 function add(id,q=1){const it=ITEMS.find(i=>i.id===id);if(!it)return;if(it.soldOut){toast("Esgotado hoje. Escolha outro prato.");return}
-  cart[id]=(cart[id]||0)+q;updateCart();toast("Adicionado ao pedido");track("add_carrinho",id)}
+  cart[id]=(cart[id]||0)+q;updateCart();toast("Adicionado ao pedido");track("add_carrinho",id);voarAtePedido()}
 let tt;function toast(m){const el=$("#toast");el.textContent=m;el.classList.add("show");clearTimeout(tt);tt=setTimeout(()=>el.classList.remove("show"),1800)}
 
 /* ---------- AR direto: o prato aparece na mesa do cliente com um toque ---------- */
@@ -943,6 +1012,66 @@ const spy=new IntersectionObserver(es=>es.forEach(en=>{if(en.isIntersecting){con
   document.querySelectorAll("#links a").forEach(a=>a.classList.toggle("on",a.getAttribute("href")==="#"+id));}}),{rootMargin:"-45% 0px -50% 0px"});
 secs.forEach(id=>{const el=document.getElementById(id);if(el)spy.observe(el)});
 
+/* ---------- como chegar: mapa + rota no Google Maps e no Waze ---------- */
+function destino(){return [INFO.nome,(INFO.endereco||"").replace(/\s+[—–-]\s+/g,", ")].filter(Boolean).join(", ")}
+function rotaGoogle(){return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destino())}&travelmode=driving`}
+function rotaWaze(){return `https://waze.com/ul?q=${encodeURIComponent(destino())}&navigate=yes`}
+let rotaFeita="";
+function renderRota(){
+  $("#qaRota").href=rotaGoogle();
+  if(rotaFeita===destino())return;rotaFeita=destino();
+  const car='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l18-8-8 18-2-8z"/></svg>';
+  $("#rota").innerHTML=`<div class="rmap" id="rmap"><svg class="pin" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22s-7-6.2-7-12a7 7 0 1 1 14 0c0 5.8-7 12-7 12z"/><circle cx="12" cy="10" r="2.6" fill="#101010"/></svg></div>
+    <div class="rbody"><div class="label">Como chegar</div><h3>Trace a rota até a mesa</h3><p>${INFO.endereco||""}</p>
+      <div class="rbtns"><a class="btn btn-gold" href="${rotaGoogle()}" target="_blank" rel="noopener" data-rota="google">${car}Traçar rota no Google Maps</a>
+      <a class="btn btn-ghost" href="${rotaWaze()}" target="_blank" rel="noopener" data-rota="waze">Abrir no Waze</a>
+      <small>O mapa abre com o caminho saindo de onde você está.</small></div></div>`;
+  // o mapa só carrega quando a seção chega perto da tela
+  const io=new IntersectionObserver((es,o)=>{if(!es.some(e=>e.isIntersecting))return;o.disconnect();
+    const f=document.createElement("iframe");f.title="Mapa do "+(INFO.nome||"restaurante");f.loading="lazy";f.referrerPolicy="no-referrer-when-downgrade";
+    f.src=`https://www.google.com/maps?q=${encodeURIComponent(destino())}&z=16&output=embed`;f.onload=()=>$("#rmap").classList.add("loaded");$("#rmap").appendChild(f)},{rootMargin:"300px 0px"});
+  io.observe($("#rmap"));
+}
+document.addEventListener("click",e=>{const r=e.target.closest("[data-rota]");if(r)track("rota")});
+
+/* ---------- interações: ondinha no toque, ícone que pula, voo até o pedido, aparecer ao rolar ---------- */
+const REDUZ=matchMedia("(prefers-reduced-motion: reduce)").matches;
+const TOQUE=".btn,.qa,.chip,.add,.crow,.cta,.seg button,.m3d-add button,.btn3d,.arbadge,.cartbar";
+let ultimoToque=null;
+document.addEventListener("pointerdown",e=>{
+  ultimoToque={x:e.clientX,y:e.clientY};
+  if(REDUZ)return;
+  const el=e.target.closest(TOQUE);
+  if(el){const r=el.getBoundingClientRect(),d=Math.max(r.width,r.height)*2.2,s=document.createElement("span");
+    s.className="rip";s.style.cssText=`width:${d}px;height:${d}px;left:${e.clientX-r.left-d/2}px;top:${e.clientY-r.top-d/2}px`;
+    el.appendChild(s);setTimeout(()=>s.remove(),650);}
+  const host=e.target.closest(".qa,.crow,.tabbar a,.btn,.arbadge");const ic=host&&host.querySelector(".ic,svg");
+  if(ic){ic.classList.remove("bump");void ic.offsetWidth;ic.classList.add("bump");setTimeout(()=>ic.classList.remove("bump"),500)}
+},{passive:true,capture:true});
+function voarAtePedido(){
+  if(REDUZ||!ultimoToque)return;
+  const cb=$("#cartbar"),cs=getComputedStyle(cb);
+  const tx=innerWidth/2-cb.offsetWidth/2+44,ty=innerHeight-parseFloat(cs.bottom)-cb.offsetHeight/2;
+  const d=document.createElement("i");d.className="flydot";document.body.appendChild(d);
+  const {x,y}=ultimoToque,dx=tx-x,dy=ty-y;
+  d.animate([{transform:`translate(${x}px,${y}px) scale(1)`},{transform:`translate(${x+dx*.45}px,${y+dy*.45-90}px) scale(1.25)`,offset:.45},{transform:`translate(${tx}px,${ty}px) scale(.35)`,opacity:.3}],
+    {duration:700,easing:"cubic-bezier(.3,.6,.35,1)"}).onfinish=()=>{d.remove();cb.classList.remove("pulse");void cb.offsetWidth;cb.classList.add("pulse")};
+}
+function revelar(){
+  if(REDUZ||!("IntersectionObserver" in window))return;
+  const mostra=el=>{if(!el.classList.contains("rv")||el.classList.contains("in"))return;io.unobserve(el);el.classList.add("in");
+    setTimeout(()=>{el.classList.remove("rv","in");el.style.removeProperty("--rd")},900)};
+  const io=new IntersectionObserver(es=>es.forEach(en=>{if(en.isIntersecting)mostra(en.target)}),{rootMargin:"0px 0px -8% 0px"});
+  // garantia: em celular lento o observador pode atrasar; ao rolar, o que já está na tela aparece na hora
+  let pend=false;const conferir=()=>{pend=false;document.querySelectorAll(".rv:not(.in)").forEach(el=>{if(el.getBoundingClientRect().top<innerHeight*.96)mostra(el)})};
+  addEventListener("scroll",()=>{if(!pend){pend=true;requestAnimationFrame(conferir)}},{passive:true});
+  addEventListener("hashchange",()=>setTimeout(conferir,60));
+  document.querySelectorAll("#site .head,#site .qa,#site .aboutbox,#site .fact,#site .panel,#site form.res,#site .rota,#site .crow,#site .hoursbox,#site .m3d-bar").forEach((el,i)=>{
+    if(el.getBoundingClientRect().top<innerHeight*.92)return; // o que já está na tela fica parado
+    el.classList.add("rv");el.style.setProperty("--rd",(i%4)*70+"ms");io.observe(el);
+  });
+}
+
 /* ---------- contato, horários, reserva ---------- */
 function toMin(s){const[h,m]=s.split(":").map(Number);return h*60+m}
 function renderInfo(){
@@ -950,6 +1079,7 @@ function renderInfo(){
   const ic={pin:'<path d="M12 21s-7-6.2-7-11a7 7 0 1 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',wa:'<path d="M3 21l1.6-4.7A8.5 8.5 0 1 1 8 19.6z"/>',ig:'<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1"/>'};
   const svg=p=>`<span class="ic"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">${p}</svg></span>`;
   const go='<span class="go">→</span>';
+  renderRota();
   $("#contact").innerHTML=`<a class="crow" href="${INFO.maps}" target="_blank" rel="noopener">${svg(ic.pin)}<span><small>Endereço · abrir no mapa</small>${INFO.endereco}</span>${go}</a>
     <a class="crow" href="${wa()}" target="_blank" rel="noopener">${svg(ic.wa)}<span><small>WhatsApp · pedidos e reservas</small>${INFO.telefone}</span>${go}</a>
     <a class="crow" href="${INFO.instagram}" target="_blank" rel="noopener">${svg(ic.ig)}<span><small>Instagram · 64,8 mil seguidores</small>${INFO.instagramUser}</span>${go}</a>`;
@@ -1051,6 +1181,7 @@ $("#mini3d").innerHTML=`<model-viewer src="${M("lamen")}" alt="Lámen em 3D" cam
 
 renderHome();renderApp();renderAppChips();renderMesaAdd();route();
 setTimeout(()=>track("visita"),800);
+revelar();
 
 /* ---------- cardápio vivo: lê os pratos do painel (Neon) ---------- */
 function fromRow(r){const promo=r.preco_promo!=null&&Number(r.preco_promo)<Number(r.preco);
