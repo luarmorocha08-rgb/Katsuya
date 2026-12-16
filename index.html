@@ -271,6 +271,73 @@ body.menu-mode #menuApp{display:block}
 .app footer a{color:var(--gold)}
 .empty{color:var(--mute);font-size:14px;text-align:center;padding:30px 0;display:none}
 
+/* ================= COMANDA DA MESA ================= */
+.cart-h{font-size:11.5px;text-transform:uppercase;letter-spacing:.12em;color:var(--gold);font-weight:700;margin:14px 0 0}
+#cartPart[hidden],#cmd[hidden]{display:none}
+#cmd{margin-top:6px}
+#cartPart:not([hidden])+#cmd:not([hidden]){border-top:1px dashed var(--line);margin-top:22px;padding-top:6px}
+.cmd-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:14px 0 10px}
+.cmd-h .upd{font-size:11.5px;color:var(--mute);display:flex;align-items:center;gap:6px}
+.cmd-h .upd i{width:7px;height:7px;border-radius:50%;background:var(--ok,#5fd38a);animation:vivo 2s infinite}
+@keyframes vivo{0%{box-shadow:0 0 0 0 rgba(95,211,138,.6)}70%{box-shadow:0 0 0 7px rgba(95,211,138,0)}100%{box-shadow:0 0 0 0 rgba(95,211,138,0)}}
+.ped{background:var(--bg2);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:10px;animation:pedin .45s cubic-bezier(.2,.8,.2,1) both}
+@keyframes pedin{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.ped.pronto{border-color:rgba(95,211,138,.55);box-shadow:0 0 0 1px rgba(95,211,138,.15),0 8px 24px rgba(95,211,138,.08)}
+.ped.cancelado{opacity:.55}
+.ped-top{display:flex;align-items:center;gap:8px;font-size:13px}
+.ped-top b{font-size:14.5px}
+.ped-top time{margin-left:auto;color:var(--mute);font-size:12px}
+.pst{font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(248,178,34,.14);color:var(--gold2)}
+.ped.novo .pst{background:rgba(244,236,220,.08);color:#ddd1c0}
+.ped.pronto .pst{background:rgba(95,211,138,.16);color:#7fe3a4;animation:bump .6s cubic-bezier(.3,1.6,.5,1)}
+.ped.entregue .pst{background:rgba(244,236,220,.06);color:var(--mute)}
+.ped.cancelado .pst{background:rgba(228,34,39,.16);color:#ff8d8f}
+.ped ul{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:5px;font-size:14px}
+.ped li{display:flex;gap:8px}.ped li em{font-style:normal;color:var(--gold2);font-weight:700;min-width:24px}.ped li span{margin-left:auto;color:var(--mute);font-variant-numeric:tabular-nums}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);margin:12px 0 2px;position:relative}
+.steps::before,.steps::after{content:"";position:absolute;top:6px;left:12.5%;height:2px;border-radius:2px;background:#3a312c}
+.steps::before{right:12.5%}
+.steps::after{width:calc(75% * var(--p,0));background:var(--gold);transition:width .8s cubic-bezier(.2,.8,.2,1)}
+.steps i{font-style:normal;display:grid;justify-items:center;gap:5px;font-size:10.5px;color:#7f7369;position:relative;z-index:1;text-align:center}
+.steps i::before{content:"";width:14px;height:14px;border-radius:50%;background:#2a2320;border:2px solid #3a312c;transition:background .4s,border-color .4s,transform .4s}
+.steps i.ok{color:#ddd1c0}.steps i.ok::before{background:var(--gold);border-color:var(--gold)}
+.steps i.now{color:var(--gold2);font-weight:700}.steps i.now::before{background:var(--gold);border-color:var(--gold2);animation:stepnow 1.6s ease-in-out infinite}
+@keyframes stepnow{0%,100%{box-shadow:0 0 0 0 rgba(248,178,34,.55)}50%{box-shadow:0 0 0 6px rgba(248,178,34,0)}}
+.ped.pronto .steps i.now::before{background:#5fd38a;border-color:#7fe3a4;animation-name:stepok}
+@keyframes stepok{0%,100%{box-shadow:0 0 0 0 rgba(95,211,138,.6)}50%{box-shadow:0 0 0 7px rgba(95,211,138,0)}}
+.resumo{background:var(--bg2);border:1px solid var(--line);border-radius:16px;padding:6px 14px;margin:14px 0}
+.resumo .lin{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;font-size:14.5px;border-bottom:1px solid var(--line)}
+.resumo .lin:last-child{border-bottom:0}
+.resumo .lin span:last-child{font-variant-numeric:tabular-nums}
+.resumo .tot{font-size:18px;font-weight:700}.resumo .tot span:last-child{color:var(--gold2)}
+.resumo .srv{display:flex;align-items:center;gap:10px;color:#ddd1c0}
+.resumo .srv small{display:block;color:var(--mute);font-size:11.5px}
+.mini-tgl{appearance:none;-webkit-appearance:none;width:40px;height:24px;border-radius:999px;background:#3a312c;position:relative;flex:none;transition:background .25s;cursor:pointer;margin:0}
+.mini-tgl::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .25s cubic-bezier(.3,1.4,.5,1)}
+.mini-tgl:checked{background:var(--gold)}.mini-tgl:checked::after{transform:translateX(16px)}
+.stepper{display:flex;align-items:center;gap:4px;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:3px}
+.stepper button{width:30px;height:30px;border-radius:50%;font-size:18px;font-weight:700;color:var(--gold2);display:grid;place-items:center}
+.stepper button:disabled{opacity:.3}
+.stepper b{min-width:22px;text-align:center;font-variant-numeric:tabular-nums}
+.pp{color:var(--mute);font-size:12.5px}
+.pag{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:4px 0 12px}
+.pag button{padding:12px 6px;border-radius:12px;background:var(--bg2);border:1px solid var(--line);font-weight:600;font-size:13.5px;display:grid;justify-items:center;gap:4px;color:#ddd1c0;transition:border-color .2s,background .2s,transform .15s}
+.pag button svg{color:var(--gold)}
+.pag button.on{border-color:var(--gold);background:rgba(248,178,34,.12);color:var(--gold2)}
+.cmd-acts{display:grid;gap:8px}
+.cmd-acts .btn{width:100%;border-radius:12px;padding:15px}
+.cmd-acts .btn:disabled{opacity:.6}
+.chamou{display:flex;gap:10px;align-items:center;padding:12px 14px;border-radius:14px;background:rgba(248,178,34,.1);border:1px solid rgba(248,178,34,.35);font-size:13.5px;line-height:1.4;margin:0 0 10px;animation:pedin .4s ease both}
+.chamou b{display:block;color:var(--gold2)}
+.chamou .bell{width:34px;height:34px;flex:none;border-radius:50%;background:var(--gold);color:#141414;display:grid;place-items:center;animation:sino 2.4s ease-in-out infinite}
+.chamou.ok{background:rgba(95,211,138,.08);border-color:rgba(95,211,138,.35)}.chamou.ok b{color:#7fe3a4}.chamou.ok .bell{background:#5fd38a;animation:none}
+@keyframes sino{0%,60%,100%{transform:rotate(0)}65%{transform:rotate(14deg)}75%{transform:rotate(-12deg)}85%{transform:rotate(8deg)}92%{transform:rotate(-4deg)}}
+.cartbar.cmdmode{background:#1d1816;color:var(--ink);border:1px solid rgba(248,178,34,.5)}
+.cartbar.cmdmode .n{background:var(--gold);color:#141414}
+.cartbar.cmdmode #ct{color:var(--gold2)}
+.cartbar .live{display:inline-block;width:7px;height:7px;border-radius:50%;background:#5fd38a;margin:0 6px 1px 0;animation:vivo 2s infinite}
+@media (prefers-reduced-motion:reduce){.ped,.chamou,.steps i.now::before,.chamou .bell,.cartbar .live,.cmd-h .upd i,.ped.pronto .pst{animation:none}.steps::after{transition:none}}
+
 /* ================= COMPARTILHADO ================= */
 .cartbar{position:fixed;left:50%;transform:translate(-50%,180%);bottom:calc(14px + var(--tabh) + var(--safe-b));width:min(448px,calc(100% - 32px));z-index:45;display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-radius:14px;background:var(--gold);color:#141414;font-weight:600;box-shadow:0 12px 34px rgba(0,0,0,.45);transition:transform .3s}
 .cartbar.show{transform:translate(-50%,0)}
@@ -601,7 +668,7 @@ body.menu-mode #menuApp{display:block}
 </div>
 
 <!-- ======================================================= COMPARTILHADO -->
-<button class="cartbar" id="cartbar"><span><span class="n" id="cn">0</span>Ver pedido</span><span id="ct">R$ 0,00</span></button>
+<button class="cartbar" id="cartbar"><span><span class="n" id="cn">0</span><span id="cbl">Ver pedido</span></span><span id="ct">R$ 0,00</span></button>
 <div class="scrim" id="scrim"></div>
 <div class="sheet" id="dsheet" role="dialog" aria-modal="true">
   <div class="grab"></div>
@@ -615,7 +682,9 @@ body.menu-mode #menuApp{display:block}
   <div class="grab"></div>
   <div class="detail">
     <button class="close" data-close aria-label="Fechar" style="top:4px;right:16px"><svg width="16" height="16" viewBox="0 0 24 24" stroke="#fff" stroke-width="2.4"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-    <h3>Seu pedido</h3>
+    <h3 id="cTitle">Seu pedido</h3>
+    <div id="cartPart">
+    <div class="cart-h" id="cartH" hidden>Ainda não enviado</div>
     <div class="cart-list" id="clist"></div>
     <div class="total"><span>Total</span><span id="ctot"></span></div>
     <button class="btn3d" data-open-mesa><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M12 22V12M21 7l-9 5-9-5"/></svg>Ver meu pedido na mesa 3D</button>
@@ -635,6 +704,8 @@ body.menu-mode #menuApp{display:block}
       <label class="fld">Observações<input id="waObs" placeholder="Opcional"></label>
       <a class="btn btn-gold" id="sendWa" href="#" target="_blank" rel="noopener">Pedir pelo WhatsApp</a>
     </div>
+    </div>
+    <div id="cmd" hidden></div>
   </div>
 </div>
 <div class="sheet mesa-sheet" id="msheet" role="dialog" aria-modal="true" aria-label="Sua mesa em 3D">
@@ -716,6 +787,7 @@ const ITEMS=[
 /* p3d = modelo 3D desenhado em código para a mesa (ver assets/js/mesa3d.js). Pratos com "model" usam o arquivo .glb. */
 /* ============================================================================ */
 ITEMS.forEach((it,i)=>{if(!it.id)it.id="i"+i});
+const esc=t=>String(t??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
 const brl=v=>v.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 const $=s=>document.querySelector(s);
 const cart={};
@@ -742,6 +814,16 @@ async function db(table,row,keepalive=true){
   if(!r.ok)throw new Error(r.status);
 }
 let SESSAO="";try{SESSAO=sessionStorage.getItem("katsuya-s")||"";if(!SESSAO){SESSAO=Math.random().toString(36).slice(2)+Date.now().toString(36);sessionStorage.setItem("katsuya-s",SESSAO)}}catch(e){SESSAO=Math.random().toString(36).slice(2)}
+/* comanda da mesa: um código secreto por celular (vale 14 h) liga os pedidos deste aparelho à comanda dele */
+const CMD_KEY="katsuya-comanda",CMD_H=14*3600e3;
+function novoCodigo(){const a=new Uint8Array(18);crypto.getRandomValues(a);return Array.from(a,b=>b.toString(16).padStart(2,"0")).join("").slice(0,32)}
+function lerComanda(){try{const c=JSON.parse(localStorage.getItem(CMD_KEY)||"null");if(c&&c.t&&c.exp>Date.now())return c}catch(e){}return null}
+function comandaToken(criar){let c=lerComanda();if(!c&&criar){c={t:novoCodigo(),exp:Date.now()+CMD_H,pessoas:1,servico:true,pag:null};try{localStorage.setItem(CMD_KEY,JSON.stringify(c))}catch(e){}}return c}
+function salvarComanda(patch){const c=lerComanda();if(!c)return;Object.assign(c,patch);try{localStorage.setItem(CMD_KEY,JSON.stringify(c))}catch(e){}}
+async function rpc(fn,args){
+  const r=await fetch(`${KATSUYA_CFG.dataApiUrl}/rpc/${fn}`,{method:"POST",headers:{Authorization:"Bearer "+await anonToken(),"Content-Type":"application/json"},body:JSON.stringify(args)});
+  const j=await r.json().catch(()=>null);if(!r.ok)throw new Error((j&&j.message)||r.status);return j;
+}
 const evQ=[];let evT=null;
 function track(tipo,prato){
   evQ.push({tipo,prato_id:prato||null,sessao:SESSAO,mesa:mesa?String(mesa).slice(0,10):null,origem:document.body.classList.contains("menu-mode")?"cardapio":"site"});
@@ -819,14 +901,115 @@ function updateWaLink(){
 }
 function updateCart(){
   const n=Object.values(cart).reduce((a,b)=>a+b,0),t=cartTotal();
-  $("#cn").textContent=n;$("#ct").textContent=brl(t);
-  $("#cartbar").classList.toggle("show",n>0);
+  paintCartbar();if($("#csheet").classList.contains("show"))renderComanda();
   $("#clist").innerHTML=cartLines().map(([it,q])=>`<div class="ci"><div>${q}× ${it.name} <button data-rm="${it.id}">remover</button></div><span>${brl(it.price*q)}</span></div>`).join("");
   $("#ctot").textContent=brl(t);
   updateWaLink();
   syncMesa();
 }
-function openCart(){setMode(mesa?"mesa":"wa");openSheet($("#csheet"))}  // veio pelo QR da mesa → cozinha; senão → WhatsApp
+function openCart(){setMode(mesa?"mesa":"wa");renderComanda();openSheet($("#csheet"));if(CMD.pedidos.length)syncComanda()}  // veio pelo QR da mesa → cozinha; senão → WhatsApp
+
+/* ---------- comanda: o que já foi pedido, o que está em preparo, quanto deu, pedir a conta ---------- */
+const CMD={pedidos:[],chamados:[],carregado:false,timer:null,ult:0};
+const STLBL={novo:"Recebido",preparando:"Em preparo",pronto:"Pronto",entregue:"Na mesa",cancelado:"Cancelado"};
+const STORD=["novo","preparando","pronto","entregue"];
+const taxaServ=()=>{const v=parseFloat(INFO.servico);return v>=0&&v<=30?v:10};
+function agoTxt(t){const m=Math.floor((Date.now()-new Date(t))/60000);return m<1?"agora":m<60?`há ${m} min`:`há ${Math.floor(m/60)} h`}
+function contaCalc(){
+  const c=lerComanda()||{},val=CMD.pedidos.filter(p=>p.status!=="cancelado");
+  const consumo=val.reduce((a,p)=>a+(+p.total||0),0),tx=taxaServ(),comServ=tx>0&&c.servico!==false;
+  const serv=comServ?Math.round(consumo*tx)/100:0,total=consumo+serv,pessoas=Math.max(1,c.pessoas||1);
+  return{consumo,serv,total,pessoas,tx,comServ,pag:c.pag||null,ativos:val.filter(p=>p.status!=="entregue").length};
+}
+function chamadoAberto(tipo){return CMD.chamados.slice().reverse().find(x=>x.tipo===tipo)}
+const ICO={pix:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 2.5l9.5 9.5-9.5 9.5L2.5 12z"/><path d="M7 7l5 5 5-5M7 17l5-5 5 5"/></svg>',
+  cartao:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6.5 15h4"/></svg>',
+  dinheiro:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v5M18 9.5v5"/></svg>',
+  sino:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 16V11a6 6 0 0112 0v5l1.5 2h-15z"/><path d="M10 21h4"/></svg>',
+  ok:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'};
+function renderComanda(){
+  const temCart=Object.keys(cart).length>0,temCmd=CMD.pedidos.length>0;
+  $("#cartPart").hidden=!temCart&&temCmd;
+  $("#cartH").hidden=!temCmd;
+  $("#cTitle").textContent=temCmd?"Sua comanda":"Seu pedido";
+  const el=$("#cmd");el.hidden=!temCmd;if(!temCmd){el.innerHTML="";return}
+  const k=contaCalc(),mesaN=(CMD.pedidos[CMD.pedidos.length-1]||{}).mesa||mesa;
+  const conta=chamadoAberto("conta"),garcom=chamadoAberto("garcom");
+  const peds=CMD.pedidos.slice().reverse().map((p,i)=>{
+    const n=CMD.pedidos.length-i,ix=STORD.indexOf(p.status);
+    const steps=p.status==="cancelado"?"":`<div class="steps" style="--p:${Math.max(0,ix)/3}">${STORD.map((s,j)=>`<i class="${j<ix?"ok":j===ix?"now":""}">${STLBL[s]}</i>`).join("")}</div>`;
+    return `<div class="ped ${p.status}"><div class="ped-top"><b>Pedido ${n}</b><span class="pst">${STLBL[p.status]||p.status}</span><time>${agoTxt(p.created_at)}</time></div>
+      <ul>${(p.itens||[]).map(i=>`<li><em>${i.qtd}×</em>${esc(i.nome||i.id)}<span>${brl((+i.preco||0)*i.qtd)}</span></li>`).join("")}</ul>${steps}</div>`;
+  }).join("");
+  const aviso=conta?(conta.status==="aberto"
+      ?`<div class="chamou"><span class="bell">${ICO.sino}</span><div><b>Conta pedida${conta.pagamento?" · "+{pix:"Pix",cartao:"cartão",dinheiro:"dinheiro"}[conta.pagamento]:""}</b>O garçom já foi avisado e leva a conta até a mesa${mesaN?" "+String(mesaN).padStart(2,"0"):""}.</div></div>`
+      :`<div class="chamou ok"><span class="bell">${ICO.ok}</span><div><b>Conta atendida</b>Obrigado pela visita! Volte sempre ao ${esc(INFO.nome||"Katsuya")}.</div></div>`)
+    :garcom&&garcom.status==="aberto"?`<div class="chamou"><span class="bell">${ICO.sino}</span><div><b>Garçom chamado</b>Ele já está a caminho da sua mesa.</div></div>`:"";
+  el.innerHTML=`<div class="cmd-h"><div class="cart-h" style="margin:0">${mesaN?`Mesa ${String(mesaN).padStart(2,"0")} · `:""}Já pedido</div><span class="upd"><i></i>ao vivo</span></div>
+    ${peds}
+    <div class="resumo">
+      <div class="lin"><span>Consumo</span><span>${brl(k.consumo)}</span></div>
+      ${k.tx>0?`<div class="lin"><label class="srv"><input type="checkbox" class="mini-tgl" id="srvOn" ${k.comServ?"checked":""}><span>Serviço (${String(k.tx).replace(".",",")}%)<small>Opcional</small></span></label><span>${brl(k.serv)}</span></div>`:""}
+      <div class="lin tot"><span>Total</span><span>${brl(k.total)}</span></div>
+      <div class="lin"><span>Dividir a conta</span><span style="display:flex;align-items:center;gap:10px">${k.pessoas>1?`<span class="pp">${brl(k.total/k.pessoas)} cada</span>`:""}<span class="stepper"><button data-pess="-1" aria-label="Menos uma pessoa" ${k.pessoas<=1?"disabled":""}>−</button><b>${k.pessoas}</b><button data-pess="1" aria-label="Mais uma pessoa" ${k.pessoas>=20?"disabled":""}>+</button></span></span></div>
+    </div>
+    ${aviso}
+    <div class="cart-h" style="margin:0 0 8px">Como vai pagar?</div>
+    <div class="pag">${["pix","cartao","dinheiro"].map(x=>`<button data-pag="${x}" class="${k.pag===x?"on":""}">${ICO[x]}${{pix:"Pix",cartao:"Cartão",dinheiro:"Dinheiro"}[x]}</button>`).join("")}</div>
+    <div class="cmd-acts">
+      <button class="btn btn-gold" id="pedirConta">${conta&&conta.status==="aberto"?"Atualizar a conta pedida":"Pedir a conta"}</button>
+      <button class="btn btn-ghost" id="chamarG" ${garcom&&garcom.status==="aberto"?"disabled":""}>${ICO.sino}${garcom&&garcom.status==="aberto"?"Garçom a caminho":"Chamar garçom"}</button>
+    </div>`;
+}
+function paintCartbar(){
+  const n=Object.values(cart).reduce((a,b)=>a+b,0),cb=$("#cartbar");
+  if(n>0){cb.classList.remove("cmdmode");$("#cn").textContent=n;$("#cbl").textContent="Ver pedido";$("#ct").textContent=brl(cartTotal());cb.classList.add("show");return}
+  if(CMD.pedidos.length){const k=contaCalc(),pr=CMD.pedidos.filter(p=>p.status==="pronto").length;
+    cb.classList.add("cmdmode","show");$("#cn").textContent=CMD.pedidos.length;
+    $("#cbl").innerHTML=(k.ativos?'<span class="live"></span>':"")+(pr?"Pedido pronto!":k.ativos?"Minha comanda · em preparo":"Minha comanda");
+    $("#ct").textContent=brl(k.total);return}
+  cb.classList.remove("show","cmdmode");
+}
+async function syncComanda(){
+  const c=lerComanda();if(!c||!window.KATSUYA_CFG)return;
+  try{
+    const j=await rpc("minha_comanda",{token:c.t});if(!j)return;
+    const antes=new Map(CMD.pedidos.map(p=>[p.id,p.status]));
+    if(CMD.carregado)for(const p of j.pedidos){const a=antes.get(p.id);if(a&&a!==p.status){
+      const nome=(p.itens&&p.itens.length===1)?p.itens[0].nome:"pedido";
+      const msg={preparando:`A cozinha começou a preparar seu ${nome}`,pronto:`Seu ${nome} está pronto! Já vai para a mesa.`,entregue:"Bom apetite!",cancelado:"Um pedido foi cancelado. Fale com o garçom."}[p.status];
+      if(msg){toast(msg);try{navigator.vibrate&&navigator.vibrate(p.status==="pronto"?[120,60,120]:60)}catch(e){}}}}
+    CMD.pedidos=j.pedidos||[];CMD.chamados=j.chamados||[];CMD.carregado=true;CMD.ult=Date.now();
+    paintCartbar();if($("#csheet").classList.contains("show"))renderComanda();
+  }catch(e){}
+  agendarComanda();
+}
+function agendarComanda(){
+  clearTimeout(CMD.timer);if(!lerComanda()||!CMD.pedidos.length&&CMD.carregado)return;
+  const vivo=CMD.pedidos.some(p=>p.status!=="entregue"&&p.status!=="cancelado")||CMD.chamados.some(c=>c.status==="aberto");
+  const aberta=$("#csheet").classList.contains("show");
+  CMD.timer=setTimeout(syncComanda,aberta?8000:vivo?15000:60000);
+}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&lerComanda()&&Date.now()-CMD.ult>5000)syncComanda()});
+async function chamar(tipo,btn){
+  const c=lerComanda();if(!c)return;const k=contaCalc();
+  if(tipo==="conta"&&!k.pag){toast("Escolha como vai pagar");$(".pag").animate([{transform:"translateX(0)"},{transform:"translateX(-6px)"},{transform:"translateX(6px)"},{transform:"translateX(0)"}],{duration:300});return}
+  const txt=btn.innerHTML;btn.disabled=true;btn.textContent="Avisando o garçom…";
+  try{
+    await rpc("pedir_conta",{token:c.t,mesa:String((CMD.pedidos[CMD.pedidos.length-1]||{}).mesa||mesa||"").slice(0,10)||null,tipo,pagamento:tipo==="conta"?k.pag:null,pessoas:k.pessoas,com_servico:k.comServ});
+    track(tipo==="conta"?"pedir_conta":"chamar_garcom");
+    toast(tipo==="conta"?"Conta pedida! O garçom já vai trazer.":"Garçom chamado. Ele já está vindo.");
+    try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}
+    await syncComanda();
+  }catch(e){btn.disabled=false;btn.innerHTML=txt;toast("Não foi possível avisar agora. Tente de novo.")}
+}
+document.addEventListener("click",e=>{
+  const pg=e.target.closest("[data-pag]");if(pg){salvarComanda({pag:pg.dataset.pag});renderComanda();return}
+  const ps=e.target.closest("[data-pess]");if(ps){const c=lerComanda();if(c){salvarComanda({pessoas:Math.min(20,Math.max(1,(c.pessoas||1)+ +ps.dataset.pess))});renderComanda()}return}
+  if(e.target.closest("#pedirConta")){chamar("conta",e.target.closest("#pedirConta"));return}
+  if(e.target.closest("#chamarG")){chamar("garcom",e.target.closest("#chamarG"));return}
+});
+document.addEventListener("change",e=>{if(e.target.id==="srvOn"){salvarComanda({servico:e.target.checked});renderComanda();paintCartbar()}});
 function add(id,q=1){const it=ITEMS.find(i=>i.id===id);if(!it)return;if(it.soldOut){toast("Esgotado hoje. Escolha outro prato.");return}
   cart[id]=(cart[id]||0)+q;updateCart();toast("Adicionado ao pedido");track("add_carrinho",id);voarAtePedido()}
 let tt;function toast(m){const el=$("#toast");el.textContent=m;el.classList.add("show");clearTimeout(tt);tt=setTimeout(()=>el.classList.remove("show"),1800)}
@@ -961,7 +1144,7 @@ mesaIO.observe($("#mesaStage"));
 
 /* ---------- eventos ---------- */
 document.addEventListener("click",e=>{
-  const rm=e.target.closest("[data-rm]");if(rm){delete cart[rm.dataset.rm];updateCart();if(!Object.keys(cart).length)closeSheets();return}
+  const rm=e.target.closest("[data-rm]");if(rm){delete cart[rm.dataset.rm];updateCart();if(!Object.keys(cart).length){if(CMD.pedidos.length)renderComanda();else closeSheets()}return}
   const a=e.target.closest("[data-add]");if(a){e.stopPropagation();e.preventDefault();add(a.dataset.add);return}
   if(e.target.closest("[data-close]")){closeSheets();return}
   const stg=e.target.closest("[data-stage]");if(stg){const it=ITEMS.find(i=>i.id===$("#mvslot").dataset.item);if(it)showStage(it,stg.dataset.stage);return}
@@ -996,10 +1179,11 @@ $("#sendKitchen").onclick=async()=>{
   mesa=n;paintMesa();
   const b=$("#sendKitchen");b.disabled=true;b.textContent="Enviando…";
   try{
-    await db("pedidos",{origem:"mesa",mesa:n,itens:orderItems(),total:0,obs:null,sessao:SESSAO});
+    await db("pedidos",{origem:"mesa",mesa:n,itens:orderItems(),total:0,obs:null,sessao:comandaToken(true).t});
     track("pedido");
-    for(const k in cart)delete cart[k];updateCart();closeSheets();
+    for(const k in cart)delete cart[k];updateCart();
     toast(`Pedido da mesa ${String(n).padStart(2,"0")} enviado para a cozinha`);
+    await syncComanda();renderComanda();$("#csheet").scrollTop=0;
   }catch(e){toast("Não foi possível enviar agora. Chame o garçom ou tente de novo.")}
   finally{b.disabled=false;b.textContent="Enviar para a cozinha"}
 };
@@ -1181,6 +1365,7 @@ $("#mini3d").innerHTML=`<model-viewer src="${M("lamen")}" alt="Lámen em 3D" cam
 
 renderHome();renderApp();renderAppChips();renderMesaAdd();route();
 setTimeout(()=>track("visita"),800);
+if(lerComanda())syncComanda();
 revelar();
 
 /* ---------- cardápio vivo: lê os pratos do painel (Neon) ---------- */

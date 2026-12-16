@@ -185,8 +185,19 @@ function beep() {
 export function startPedidosWatch() { // roda mesmo fora da aba de pedidos: avisa novidades
   clearInterval(pedTimer); pollPedidos(); pedTimer = setInterval(pollPedidos, 10000);
 }
-let pedRoot = null, pedidos = [];
+let pedRoot = null, pedidos = [], chamados = [], chVistos = null;
+const PAG = { pix: "Pix", cartao: "Cartão", dinheiro: "Dinheiro" };
+let servicoLido = false;
+async function pollChamados() {
+  if (!servicoLido) { servicoLido = true; const { data } = await C.neon.from("site_config").select("info").eq("id", 1).single(); if (data && data.info && data.info.servico != null) setTaxaServico(data.info.servico); }
+  const { data, error } = await C.neon.from("chamados").select("*").eq("status", "aberto").order("created_at", { ascending: true }).limit(50);
+  if (error) return;
+  chamados = data;
+  if (chVistos) { const ch = data.filter((c) => !chVistos.has(c.id + c.tipo)); if (ch.length) { beep(); const c = ch[0]; C.toast(`Mesa ${c.mesa || "?"} ${c.tipo === "conta" ? "pediu a conta" : "chamou o garçom"}`); try { if (document.hidden && Notification.permission === "granted") new Notification("Katsuya · mesa " + (c.mesa || "?"), { body: c.tipo === "conta" ? "Pediu a conta" + (c.pagamento ? " · " + PAG[c.pagamento] : "") : "Chamou o garçom", icon: "assets/img/logo.png" }); } catch (e) {} } }
+  chVistos = new Set(data.map((c) => c.id + c.tipo).concat([...(chVistos || [])]));
+}
 async function pollPedidos() {
+  await pollChamados();
   const ini = new Date(); ini.setHours(0, 0, 0, 0);
   const { data, error } = await C.neon.from("pedidos").select("*").or(`status.in.(novo,preparando,pronto),created_at.gte.${ini.toISOString()}`).order("created_at", { ascending: false }).limit(200);
   if (error) return;
@@ -194,20 +205,44 @@ async function pollPedidos() {
   const novos = data.filter((p) => p.status === "novo");
   if (vistos) { const chegou = novos.filter((p) => !vistos.has(p.id)); if (chegou.length) { beep(); C.toast(`${chegou.length > 1 ? chegou.length + " pedidos novos" : "Pedido novo" + (chegou[0].mesa ? " da mesa " + chegou[0].mesa : " de " + (chegou[0].cliente || "WhatsApp"))}`); try { if (document.hidden && Notification.permission === "granted") new Notification("Katsuya · pedido novo", { body: chegou.map((p) => (p.mesa ? "Mesa " + p.mesa : p.cliente || "WhatsApp") + " · " + C.brl(p.total)).join("\n"), icon: "assets/img/logo.png" }); } catch (e) {} } }
   vistos = new Set(novos.map((p) => p.id).concat([...(vistos || [])]));
-  C.badge("pedidos", novos.length); document.title = (novos.length ? `(${novos.length}) ` : "") + "Painel Katsuya";
+  const nb = novos.length + chamados.length;
+  C.badge("pedidos", nb); document.title = (nb ? `(${nb}) ` : "") + "Painel Katsuya";
   if (pedRoot && pedRoot.isConnected) renderPedidos();
 }
 export function mountPedidos(root) {
   pedRoot = root;
   root.innerHTML = `<div class="pagehead"><div><div class="eyebrow">Pedidos</div><h2>Pedidos de hoje, ao vivo</h2><p class="sub">Atualiza sozinho a cada 10 segundos. Pedidos da mesa chegam pelo cardápio do QR Code; os de delivery e retirada, quando o cliente toca em "Pedir pelo WhatsApp".</p></div>
     <div class="actions"><button class="btn btn-ghost btn-sm" id="pSom">${som ? "Som ligado" : "Ligar som de aviso"}</button><button class="btn btn-ghost btn-sm" id="pNot">Avisar no celular/computador</button></div></div>
+    <div class="chamados" id="chs"></div>
     <div class="kanban" id="kb"></div>`;
   root.querySelector("#pSom").onclick = (e) => { som = !som; try { localStorage.setItem("katsuya-som", som ? "1" : "0"); } catch (x) {} e.target.textContent = som ? "Som ligado" : "Ligar som de aviso"; if (som) beep(); };
   const pn = root.querySelector("#pNot"); if (!("Notification" in window) || Notification.permission === "granted") pn.hidden = true;
   pn.onclick = async () => { try { const r = await Notification.requestPermission(); C.toast(r === "granted" ? "Pronto: avisaremos quando chegar pedido novo." : "O navegador não liberou os avisos."); pn.hidden = r === "granted"; } catch (e) {} };
   renderPedidos(); pollPedidos();
 }
+function renderChamados() {
+  const el = pedRoot.querySelector("#chs"); if (!el) return;
+  el.hidden = !chamados.length;
+  el.innerHTML = `<header><span class="cdot chamado"></span>Mesas chamando<em>${chamados.length}</em></header><div class="chl">` + chamados.map((c) => {
+    const serv = c.com_servico ? +(c.total * (taxaServico() / 100)).toFixed(2) : 0, tot = +c.total + serv;
+    return `<article class="chc ${c.tipo}"><div class="chm">Mesa <b>${C.esc(c.mesa || "?")}</b></div>
+      <div class="chi"><b>${c.tipo === "conta" ? "Pediu a conta" : "Chamou o garçom"}</b>
+      ${c.tipo === "conta" ? `<span>${c.pagamento ? PAG[c.pagamento] + " · " : ""}${C.brl(tot)}${c.com_servico ? " c/ serviço" : " sem serviço"}${c.pessoas > 1 ? ` · ${c.pessoas} pessoas (${C.brl(tot / c.pessoas)} cada)` : ""}</span>` : `<span>${c.pedidos} pedido${c.pedidos === 1 ? "" : "s"} na comanda</span>`}
+      <time>${ago(c.created_at)}</time></div>
+      <button class="btn btn-gold btn-sm" data-ch="${c.id}">Atendido</button></article>`;
+  }).join("") + `</div>`;
+  el.querySelectorAll("[data-ch]").forEach((b) => (b.onclick = async () => {
+    b.disabled = true;
+    const { error } = await C.neon.from("chamados").update({ status: "atendido" }).eq("id", +b.dataset.ch);
+    if (error) { C.toast("Não foi possível atualizar: " + error.message, true); b.disabled = false; return; }
+    chamados = chamados.filter((c) => c.id !== +b.dataset.ch); renderChamados(); pollPedidos();
+  }));
+}
+let servicoCache = 10;
+function taxaServico() { return servicoCache; }
+export function setTaxaServico(v) { if (v >= 0 && v <= 30) servicoCache = +v; }
 function renderPedidos() {
+  renderChamados();
   const kb = pedRoot.querySelector("#kb"); if (!kb) return;
   kb.innerHTML = ST.map(([s, n]) => {
     const l = pedidos.filter((p) => p.status === s);
@@ -297,6 +332,8 @@ export async function mountRestaurante(root) {
     <div class="hgrid" id="hG">${[1, 2, 3, 4, 5, 6, 0].map((d) => { const x = h[d]; return `<div class="hrow"><span>${DIAS[d]}</span>
       <label class="switch sm"><input type="checkbox" data-hd="${d}" ${x ? "checked" : ""}> Abre</label>
       <input type="time" data-ha="${d}" value="${x ? x[0] : "11:30"}"><span class="ate">até</span><input type="time" data-hf="${d}" value="${x ? x[1] : "23:00"}"></div>`; }).join("")}</div></section>
+  <section class="card"><h3>Comanda e conta</h3><p class="sub">O cliente acompanha na comanda do celular o que já pediu, o que está em preparo e quanto gastou. Quando ele toca em "Pedir a conta" ou "Chamar garçom", o aviso aparece na aba Pedidos.</p>
+    <div class="row"><label class="f">Taxa de serviço (%)<input type="number" id="servico" min="0" max="30" step="0.5" value="${i.servico ?? 10}"></label><p class="sub" style="align-self:end;margin:0 0 10px">Use 0 para não cobrar. O cliente pode tirar o serviço na comanda, como manda a lei.</p></div></section>
   <section class="card"><h3>Mesas e QR Codes</h3><p class="sub">Cada mesa tem um QR Code que abre o cardápio com o número da mesa. Os pedidos feitos por ele chegam aqui no painel com a mesa certa.</p>
     <div class="row" style="align-items:end"><label class="f">Quantidade de mesas<input type="number" id="nMesas" min="1" max="200" value="${data.mesas}"></label>
       <div class="actions"><button class="btn btn-ghost" id="qrGen">Ver QR Codes</button><button class="btn btn-ghost" id="qrPrint" hidden>Imprimir</button></div></div>
@@ -310,6 +347,9 @@ export async function mountRestaurante(root) {
   R.querySelector("#svBtn").onclick = async () => {
     const info = { ...i }; R.querySelectorAll("[data-k]").forEach((x) => (info[x.dataset.k] = x.value.trim()));
     info.whatsapp = (info.whatsapp || "").replace(/\D/g, "");
+    const sv = parseFloat(String(R.querySelector("#servico").value).replace(",", "."));
+    if (!(sv >= 0 && sv <= 30)) { C.toast("A taxa de serviço vai de 0 a 30%.", true); return; }
+    info.servico = sv; setTaxaServico(sv);
     if (info.whatsapp && info.whatsapp.length < 12) { C.toast("WhatsApp precisa ter 55 + DDD + número (ex.: 5513999999999).", true); return; }
     let horarios = null;
     if (R.querySelector("#hOn").checked) { horarios = {}; for (let d = 0; d < 7; d++) horarios[d] = R.querySelector(`[data-hd="${d}"]`).checked ? [R.querySelector(`[data-ha="${d}"]`).value, R.querySelector(`[data-hf="${d}"]`).value] : null; }

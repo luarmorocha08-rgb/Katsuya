@@ -38,12 +38,21 @@ Qualquer servidor estático, por exemplo `python3 -m http.server` e abra `http:/
 - **Visão geral**: faturamento, pedidos, ticket médio, visitas, conversão, AR, vídeos e reservas (com comparação ao período anterior),
   gráficos por dia e por hora, funil do clique ao pedido e ranking dos pratos. Dados da função SQL `public.metricas(dias)`.
 - **Pedidos**: quadro ao vivo (novo → preparando → pronto → entregue), aviso sonoro e notificação. Pedidos da mesa (QR) e do WhatsApp.
+  No topo, **Mesas chamando**: quem pediu a conta (forma de pagamento, total com ou sem serviço, divisão) ou chamou o garçom.
 - **Reservas**: as reservas do site, para confirmar, marcar chegada ou cancelar (botão de WhatsApp quando o cliente deixa o número).
 - **Cardápio**: pratos, "esgotado hoje" num toque, preço promocional, destaque, foto, vídeo, scan 3D e desempenho de cada prato.
-- **Restaurante**: dados, WhatsApp, horários por dia, aviso no topo do site, número de mesas e QR Codes para imprimir.
+- **Restaurante**: dados, WhatsApp, taxa de serviço, horários por dia, aviso no topo do site, número de mesas e QR Codes para imprimir.
+
+## Comanda da mesa (cliente)
+Depois de enviar um pedido pela mesa, o botão de baixo vira **Minha comanda**: o cliente vê cada pedido com o andamento
+(recebido → em preparo → pronto → na mesa, atualiza sozinho), o consumo, o serviço (opcional, % em Restaurante), o total,
+a divisão por pessoa e os botões **Pedir a conta** (Pix, cartão ou dinheiro) e **Chamar garçom**.
+Cada celular guarda um código secreto de 32 caracteres (`localStorage` `katsuya-comanda`, vale 14 h) que vai como `sessao` do pedido.
+Só quem tem o código lê a comanda: funções `minha_comanda(token)` e `pedir_conta(...)` (security definer; o total é calculado no banco).
+Os chamados ficam na tabela `chamados` (só o admin lê e marca como atendido).
 
 ## Backend: Neon (projeto `katsuya`, região aws-us-east-1)
-- **Postgres**: tabelas `pratos`, `admins`, `site_config`, `pedidos`, `reservas` e `eventos` (uso do site, para as métricas).
+- **Postgres**: tabelas `pratos`, `admins`, `site_config`, `pedidos`, `chamados`, `reservas` e `eventos` (uso do site, para as métricas).
   O gatilho `pedido_preparar` recalcula itens e total de cada pedido a partir do cardápio (o navegador não define preço).
   Depois de criar tabelas ou colunas, atualize o cache da Data API (Console → Data API → Refresh schema cache).
 - Tabelas `pratos` e `admins` desde a primeira versão. O site lê o cardápio pela **Data API** com um passe anônimo

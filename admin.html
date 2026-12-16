@@ -257,6 +257,18 @@ details.how li{margin-bottom:4px}
 .col header em{margin-left:auto;font-style:normal;color:var(--mute);font-size:12.5px;font-variant-numeric:tabular-nums}
 .cdot{width:9px;height:9px;border-radius:50%}
 .cdot.novo{background:var(--red);box-shadow:0 0 0 0 rgba(228,34,39,.6);animation:pulse 1.8s infinite}
+.chamados{margin-bottom:14px;padding:12px;border-radius:16px;border:1px solid rgba(248,178,34,.45);background:linear-gradient(180deg,rgba(248,178,34,.10),rgba(248,178,34,.03));animation:rise .4s ease both}
+.chamados header{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px;padding:0 4px 10px}
+.chamados header em{margin-left:auto;font-style:normal;color:var(--mute);font-size:12.5px}
+.cdot.chamado{background:var(--gold);box-shadow:0 0 0 0 rgba(248,178,34,.6);animation:pulseg 1.6s infinite}
+@keyframes pulseg{0%{box-shadow:0 0 0 0 rgba(248,178,34,.6)}70%{box-shadow:0 0 0 9px rgba(248,178,34,0)}100%{box-shadow:0 0 0 0 rgba(248,178,34,0)}}
+.chl{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+.chc{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:10px 12px;animation:rise .4s ease both}
+.chc.conta{border-color:rgba(248,178,34,.5)}
+.chm{display:grid;place-items:center;text-align:center;width:54px;height:54px;border-radius:12px;background:var(--gold);color:#141414;font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;line-height:1.05}
+.chc.garcom .chm{background:#3a302b;color:var(--gold2)}
+.chm b{display:block;font-size:22px;letter-spacing:0}
+.chi{display:grid;gap:2px;min-width:0}.chi b{font-size:14px}.chi span{font-size:12.5px;color:var(--mute);line-height:1.35}.chi time{font-size:11.5px;color:var(--mute)}
 .cdot.preparando{background:var(--warn)}.cdot.pronto{background:var(--ok)}.cdot.entregue{background:#5a514a}
 @keyframes pulse{70%{box-shadow:0 0 0 8px rgba(228,34,39,0)}100%{box-shadow:0 0 0 0 rgba(228,34,39,0)}}
 .vazio{color:#7d746b;font-size:13px;text-align:center;margin:18px 0}
