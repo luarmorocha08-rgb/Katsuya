@@ -18,7 +18,7 @@ import { unzipSync, zipSync, strFromU8, strToU8 } from "three/addons/libs/fflate
 
 import { createClient } from "./vendor/neon-js-0.10.2.mjs";
 import { startKoi } from "./koi.js";
-import { initExtras, mountDash, mountPedidos, mountReservas, mountRestaurante, startPedidosWatch, refreshResBadge, metricasCache } from "./admin-extra.js";
+import { initExtras, mountDash, mountPedidos, mountReservas, mountRestaurante, mountMesas, startPedidosWatch, refreshResBadge, metricasCache } from "./admin-extra.js";
 
 const CFG = window.KATSUYA_CFG;
 // Login pelo próprio site (cookie de 1ª parte, funciona no Safari/iPhone) + Data API do Neon.
@@ -127,10 +127,11 @@ async function jwt() {
 
 let booted = null, koiTop = null;
 /* ---------- abas do painel ---------- */
-const TABS = { visao: mountDash, pedidos: mountPedidos, reservas: mountReservas, cardapio: null, restaurante: mountRestaurante };
+const TABS = { visao: mountDash, pedidos: mountPedidos, mesas: mountMesas, reservas: mountReservas, cardapio: null, restaurante: mountRestaurante };
 let tabAtual = null;
 function goTab(k) {
   if (!(k in TABS)) k = "visao";
+  document.querySelectorAll("#mDr.show,#mScrim.show").forEach((e) => e.classList.remove("show"));
   document.querySelectorAll("#nav [data-tab]").forEach((b) => b.classList.toggle("on", b.dataset.tab === k));
   document.querySelectorAll("[data-tabsec]").forEach((t) => (t.hidden = t.dataset.tabsec !== k));
   if (tabAtual !== k) { const sec = $("#tab-" + k); sec.style.animation = "none"; void sec.offsetWidth; sec.style.animation = ""; window.scrollTo(0, 0); }
@@ -154,7 +155,7 @@ async function boot() {
   if (error || ok !== true) { show("vNoAccess"); $("#naText").textContent = `O e-mail ${user.email} não está liberado para editar o cardápio.`; return; }
   booted = user.id; $("#who").textContent = user.email; show("vApp");
   if (!koiTop) koiTop = startKoi($("#koiTop"), { pond: false });
-  initExtras({ neon, toast, esc, brl, $, abs: absUrl, badge, editPrato: (id) => { goTab("cardapio"); const p = pratos.find((x) => x.id === id); if (p) openEditor(p); } });
+  initExtras({ neon, toast, esc, brl, $, abs: absUrl, badge, goTab: (k) => goTab(k), editPrato: (id) => { goTab("cardapio"); const p = pratos.find((x) => x.id === id); if (p) openEditor(p); } });
   await loadPratos(); startPedidosWatch(); refreshResBadge();
   goTab((location.hash.slice(1) in TABS) ? location.hash.slice(1) : "visao");
 }

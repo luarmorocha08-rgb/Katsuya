@@ -39,6 +39,11 @@ Qualquer servidor estático, por exemplo `python3 -m http.server` e abra `http:/
   gráficos por dia e por hora, funil do clique ao pedido e ranking dos pratos. Dados da função SQL `public.metricas(dias)`.
 - **Pedidos**: quadro ao vivo (novo → preparando → pronto → entregue), aviso sonoro e notificação. Pedidos da mesa (QR) e do WhatsApp.
   No topo, **Mesas chamando**: quem pediu a conta (forma de pagamento, total com ou sem serviço, divisão) ou chamou o garçom.
+- **Mesas**: todas as mesas (livre, ocupada, pediu a conta, conta fechada) com consumo e tempo de cada uma.
+  Ao tocar numa mesa: pedidos, conta somada, serviço, divisão, forma de pagamento, **Fechar comanda**, **Imprimir conta**
+  e, depois de fechada, **Liberar mesa**. Funções `fechar_comanda(mesa, pagamento, servico, pessoas)` e `liberar_mesa(mesa)`
+  (só admin); cada conta fechada fica na tabela `fechamentos` e os pedidos ganham `fechamento_id`.
+  A comanda da mesa considera os pedidos das últimas 16 h ainda não fechados.
 - **Reservas**: as reservas do site, para confirmar, marcar chegada ou cancelar (botão de WhatsApp quando o cliente deixa o número).
 - **Cardápio**: pratos, "esgotado hoje" num toque, preço promocional, destaque, foto, vídeo, scan 3D e desempenho de cada prato.
 - **Restaurante**: dados, WhatsApp, taxa de serviço, horários por dia, aviso no topo do site, número de mesas e QR Codes para imprimir.

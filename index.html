@@ -910,7 +910,8 @@ function updateCart(){
 function openCart(){setMode(mesa?"mesa":"wa");renderComanda();openSheet($("#csheet"));if(CMD.pedidos.length)syncComanda()}  // veio pelo QR da mesa → cozinha; senão → WhatsApp
 
 /* ---------- comanda: o que já foi pedido, o que está em preparo, quanto deu, pedir a conta ---------- */
-const CMD={pedidos:[],chamados:[],carregado:false,timer:null,ult:0};
+const CMD={pedidos:[],chamados:[],carregado:false,timer:null,ult:0,fechou:null};
+const recemFechada=()=>!CMD.pedidos.length&&CMD.fechou&&Date.now()-CMD.fechou.em<5*60e3;
 const STLBL={novo:"Recebido",preparando:"Em preparo",pronto:"Pronto",entregue:"Na mesa",cancelado:"Cancelado"};
 const STORD=["novo","preparando","pronto","entregue"];
 const taxaServ=()=>{const v=parseFloat(INFO.servico);return v>=0&&v<=30?v:10};
@@ -932,7 +933,10 @@ function renderComanda(){
   $("#cartPart").hidden=!temCart&&temCmd;
   $("#cartH").hidden=!temCmd;
   $("#cTitle").textContent=temCmd?"Sua comanda":"Seu pedido";
-  const el=$("#cmd");el.hidden=!temCmd;if(!temCmd){el.innerHTML="";return}
+  const el=$("#cmd");
+  if(!temCmd&&recemFechada()){const f=CMD.fechou.f||{};el.hidden=false;$("#cartPart").hidden=!temCart;$("#cTitle").textContent="Sua comanda";
+    el.innerHTML=`<div class="chamou ok" style="margin-top:14px"><span class="bell">${ICO.ok}</span><div><b>Conta fechada${f.total?" · "+brl(+f.total):""}</b>Obrigado pela visita! Volte sempre ao ${esc(INFO.nome||"Katsuya")}.</div></div>`;return}
+  el.hidden=!temCmd;if(!temCmd){el.innerHTML="";return}
   const k=contaCalc(),mesaN=(CMD.pedidos[CMD.pedidos.length-1]||{}).mesa||mesa;
   const conta=chamadoAberto("conta"),garcom=chamadoAberto("garcom");
   const peds=CMD.pedidos.slice().reverse().map((p,i)=>{
@@ -968,6 +972,7 @@ function paintCartbar(){
     cb.classList.add("cmdmode","show");$("#cn").textContent=CMD.pedidos.length;
     $("#cbl").innerHTML=(k.ativos?'<span class="live"></span>':"")+(pr?"Pedido pronto!":k.ativos?"Minha comanda · em preparo":"Minha comanda");
     $("#ct").textContent=brl(k.total);return}
+  if(recemFechada()){cb.classList.add("cmdmode","show");$("#cn").textContent="✓";$("#cbl").textContent="Conta fechada · obrigado!";$("#ct").textContent=CMD.fechou.f&&CMD.fechou.f.total?brl(+CMD.fechou.f.total):"";return}
   cb.classList.remove("show","cmdmode");
 }
 async function syncComanda(){
@@ -975,11 +980,15 @@ async function syncComanda(){
   try{
     const j=await rpc("minha_comanda",{token:c.t});if(!j)return;
     const antes=new Map(CMD.pedidos.map(p=>[p.id,p.status]));
-    if(CMD.carregado)for(const p of j.pedidos){const a=antes.get(p.id);if(a&&a!==p.status){
+    const todos=j.pedidos||[],fechouAgora=CMD.carregado&&todos.some(p=>p.fechado&&antes.has(p.id));
+    if(fechouAgora){CMD.fechou={em:Date.now(),f:j.fechamento};toast("Conta fechada. Obrigado pela visita!");try{navigator.vibrate&&navigator.vibrate([80,50,80])}catch(e){}}
+    j.pedidos=todos.filter(p=>!p.fechado);
+    if(CMD.carregado&&!fechouAgora)for(const p of j.pedidos){const a=antes.get(p.id);if(a&&a!==p.status){
       const nome=(p.itens&&p.itens.length===1)?p.itens[0].nome:"pedido";
       const msg={preparando:`A cozinha começou a preparar seu ${nome}`,pronto:`Seu ${nome} está pronto! Já vai para a mesa.`,entregue:"Bom apetite!",cancelado:"Um pedido foi cancelado. Fale com o garçom."}[p.status];
       if(msg){toast(msg);try{navigator.vibrate&&navigator.vibrate(p.status==="pronto"?[120,60,120]:60)}catch(e){}}}}
-    CMD.pedidos=j.pedidos||[];CMD.chamados=j.chamados||[];CMD.carregado=true;CMD.ult=Date.now();
+    const fz=j.fechamento&&new Date(j.fechamento.created_at);
+    CMD.pedidos=j.pedidos||[];CMD.chamados=(j.chamados||[]).filter(c=>!fz||new Date(c.created_at)>fz);CMD.carregado=true;CMD.ult=Date.now();
     paintCartbar();if($("#csheet").classList.contains("show"))renderComanda();
   }catch(e){}
   agendarComanda();

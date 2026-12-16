@@ -229,8 +229,9 @@ function renderChamados() {
       <div class="chi"><b>${c.tipo === "conta" ? "Pediu a conta" : "Chamou o garçom"}</b>
       ${c.tipo === "conta" ? `<span>${c.pagamento ? PAG[c.pagamento] + " · " : ""}${C.brl(tot)}${c.com_servico ? " c/ serviço" : " sem serviço"}${c.pessoas > 1 ? ` · ${c.pessoas} pessoas (${C.brl(tot / c.pessoas)} cada)` : ""}</span>` : `<span>${c.pedidos} pedido${c.pedidos === 1 ? "" : "s"} na comanda</span>`}
       <time>${ago(c.created_at)}</time></div>
-      <button class="btn btn-gold btn-sm" data-ch="${c.id}">Atendido</button></article>`;
+      <div class="chb">${c.tipo === "conta" && c.mesa ? `<button class="btn btn-gold btn-sm" data-goto="${C.esc(c.mesa)}">Fechar comanda</button>` : ""}<button class="btn ${c.tipo === "conta" && c.mesa ? "btn-ghost" : "btn-gold"} btn-sm" data-ch="${c.id}">Atendido</button></div></article>`;
   }).join("") + `</div>`;
+  el.querySelectorAll("[data-goto]").forEach((b) => (b.onclick = () => { abrirMesa(b.dataset.goto); C.goTab("mesas"); }));
   el.querySelectorAll("[data-ch]").forEach((b) => (b.onclick = async () => {
     b.disabled = true;
     const { error } = await C.neon.from("chamados").update({ status: "atendido" }).eq("id", +b.dataset.ch);
@@ -372,4 +373,168 @@ async function qrs(R, n) {
   g.innerHTML = Array.from({ length: n }, (_, k) => { const url = `${base}#mesa-${k + 1}`, q = qrcode(0, "M"); q.addData(url); q.make();
     return `<figure class="qr"><img src="${q.createDataURL(6, 2)}" alt="QR Code da mesa ${k + 1}"><figcaption><b>Mesa ${String(k + 1).padStart(2, "0")}</b><small>${url.replace(/^https?:\/\//, "")}</small></figcaption></figure>`; }).join("");
   R.querySelector("#qrPrint").hidden = false;
+}
+
+/* ============================================================ MESAS (controle de comandas) */
+const PAG2 = { pix: "Pix", cartao: "Cartão", dinheiro: "Dinheiro", outro: "Outro" };
+const STL = { novo: "Recebido", preparando: "Em preparo", pronto: "Pronto", entregue: "Entregue", cancelado: "Cancelado" };
+let MS = { root: null, timer: null, n: 12, tx: 10, ped: [], fech: [], hoje: [], ch: [], filtro: "todas", aberta: null, form: {} };
+let abrirMesaDepois = null;
+export function abrirMesa(m) { abrirMesaDepois = String(m); }
+const mins = (t) => Math.max(0, Math.round((Date.now() - new Date(t)) / 60000));
+const dur = (t) => { const m = mins(t); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}`; };
+const nn = (m) => String(m).padStart(2, "0");
+
+export async function mountMesas(root) {
+  MS.root = root;
+  root.innerHTML = `<div class="pagehead"><div><div class="eyebrow">Mesas</div><h2>Controle de mesas</h2><p class="sub">Cada pedido feito pelo QR Code abre a comanda da mesa. Toque numa mesa para ver o que foi pedido, fechar a conta e liberar a mesa para o próximo cliente.</p></div></div>
+    <div class="msum" id="mSum"><div class="kpi sk" style="height:84px"></div></div>
+    <div class="chips mfil" id="mFil"></div>
+    <div class="mgrid" id="mGrid"></div>`;
+  if (!document.getElementById("mDr")) document.body.insertAdjacentHTML("beforeend", `<div class="mscrim" id="mScrim"></div><aside class="mdrawer" id="mDr" aria-modal="true" role="dialog"></aside>`);
+  document.getElementById("mScrim").onclick = fecharDrawer;
+  root.querySelector("#mFil").onclick = (e) => { const b = e.target.closest("[data-f]"); if (b) { MS.filtro = b.dataset.f; renderMesas(); } };
+  root.querySelector("#mGrid").onclick = (e) => { const b = e.target.closest("[data-mesa]"); if (b) abrirDrawer(b.dataset.mesa); };
+  clearInterval(MS.timer);
+  await loadMesas();
+  if (abrirMesaDepois) { abrirDrawer(abrirMesaDepois); abrirMesaDepois = null; }
+  MS.timer = setInterval(() => { if (!MS.root.isConnected || MS.root.hidden) { clearInterval(MS.timer); return; } if (!document.hidden) loadMesas(); }, 10000);
+}
+async function loadMesas() {
+  const desde = new Date(Date.now() - 16 * 3600e3).toISOString(), ini = new Date(); ini.setHours(0, 0, 0, 0);
+  const [cfg, ped, fech, hoje, ch] = await Promise.all([
+    C.neon.from("site_config").select("mesas,info").eq("id", 1).single(),
+    C.neon.from("pedidos").select("id,created_at,mesa,itens,total,status").eq("origem", "mesa").is("fechamento_id", null).gte("created_at", desde).order("created_at", { ascending: true }).limit(500),
+    C.neon.from("fechamentos").select("*").is("liberada_em", null).order("created_at", { ascending: false }).limit(200),
+    C.neon.from("fechamentos").select("id,total,mesa").gte("created_at", ini.toISOString()).limit(1000),
+    C.neon.from("chamados").select("*").eq("status", "aberto").limit(100),
+  ]);
+  const err = [cfg, ped, fech, hoje, ch].find((r) => r.error);
+  if (err) { MS.root.querySelector("#mGrid").innerHTML = `<div class="msg err">Não foi possível carregar as mesas: ${C.esc(err.error.message)}</div>`; return; }
+  MS.n = cfg.data.mesas || 12; MS.tx = cfg.data.info && cfg.data.info.servico != null ? +cfg.data.info.servico : 10; setTaxaServico(MS.tx);
+  MS.ped = ped.data; MS.fech = fech.data; MS.hoje = hoje.data; MS.ch = ch.data;
+  renderMesas();
+  if (MS.aberta && document.getElementById("mDr").classList.contains("show")) renderDrawer(true);
+}
+function estadoMesa(m) {
+  const ped = MS.ped.filter((p) => String(p.mesa) === m);
+  const val = ped.filter((p) => p.status !== "cancelado");
+  const fech = MS.fech.find((f) => String(f.mesa) === m);
+  const ch = MS.ch.filter((c) => String(c.mesa) === m);
+  const conta = ch.find((c) => c.tipo === "conta"), garcom = ch.find((c) => c.tipo === "garcom");
+  const consumo = val.reduce((a, p) => a + +p.total, 0);
+  let st = "livre";
+  if (val.length) st = conta ? "conta" : "ocupada"; else if (fech) st = "fechada";
+  return { m, st, ped, val, fech, conta, garcom, consumo, desde: val[0] && val[0].created_at,
+    prep: val.filter((p) => p.status === "novo" || p.status === "preparando").length, pronto: val.filter((p) => p.status === "pronto").length };
+}
+function listaMesas() {
+  const set = new Set(Array.from({ length: MS.n }, (_, i) => String(i + 1)));
+  MS.ped.forEach((p) => p.mesa && set.add(String(p.mesa))); MS.fech.forEach((f) => set.add(String(f.mesa)));
+  return [...set].sort((a, b) => (parseInt(a) || 999) - (parseInt(b) || 999) || a.localeCompare(b)).map(estadoMesa);
+}
+const STM = { livre: "Livre", ocupada: "Ocupada", conta: "Pediu a conta", fechada: "Conta fechada" };
+function renderMesas() {
+  const R = MS.root, L = listaMesas();
+  const c = (s) => L.filter((x) => x.st === s).length, aberto = L.reduce((a, x) => a + x.consumo, 0);
+  const fechHoje = MS.hoje.reduce((a, f) => a + +f.total, 0);
+  R.querySelector("#mSum").innerHTML = `
+    <div class="kpi"><span class="kn">Mesas ocupadas</span><b>${c("ocupada") + c("conta")}<small> de ${L.length}</small></b><div class="mbar"><i style="width:${L.length ? ((c("ocupada") + c("conta")) / L.length) * 100 : 0}%"></i></div></div>
+    <div class="kpi"><span class="kn">Pedindo a conta</span><b class="${c("conta") ? "hot" : ""}">${c("conta")}</b><span class="dl neu">${c("fechada")} aguardando liberar</span></div>
+    <div class="kpi"><span class="kn">Em aberto nas mesas</span><b>${C.brl(aberto)}</b><span class="dl neu">sem serviço</span></div>
+    <div class="kpi"><span class="kn">Fechado hoje</span><b>${C.brl(fechHoje)}</b><span class="dl neu">${MS.hoje.length} conta${MS.hoje.length === 1 ? "" : "s"}</span></div>`;
+  const F = [["todas", "Todas", L.length], ["ocupadas", "Ocupadas", c("ocupada") + c("conta")], ["conta", "Pediram a conta", c("conta")], ["fechada", "Para liberar", c("fechada")], ["livre", "Livres", c("livre")]];
+  R.querySelector("#mFil").innerHTML = F.map(([k, n, q]) => `<button class="chip ${MS.filtro === k ? "on" : ""}" data-f="${k}">${n}<em>${q}</em></button>`).join("");
+  const vis = L.filter((x) => MS.filtro === "todas" || (MS.filtro === "ocupadas" ? x.st === "ocupada" || x.st === "conta" : x.st === MS.filtro));
+  C.badge("mesas", c("conta") + c("fechada"));
+  R.querySelector("#mGrid").innerHTML = vis.map((x, i) => `<button class="mesa ${x.st}" data-mesa="${C.esc(x.m)}" style="--d:${Math.min(i, 24) * 22}ms">
+      <span class="mn"><small>Mesa</small>${C.esc(nn(x.m))}</span>
+      <span class="ms">${STM[x.st]}</span>
+      ${x.st === "livre" ? `<span class="mi">Pronta para receber</span>` : x.st === "fechada" ? `<span class="mi">${C.brl(x.fech.total)} · ${PAG2[x.fech.pagamento] || "—"}</span><span class="mact">Liberar mesa</span>`
+        : `<span class="mv">${C.brl(x.consumo)}</span><span class="mi">há ${dur(x.desde)} · ${x.val.length} pedido${x.val.length === 1 ? "" : "s"}</span>
+           <span class="mflags">${x.prep ? `<i class="f-prep">${x.prep} em preparo</i>` : ""}${x.pronto ? `<i class="f-ok">${x.pronto} pronto${x.pronto > 1 ? "s" : ""}</i>` : ""}${x.garcom ? `<i class="f-bell">chamou garçom</i>` : ""}${x.conta && x.conta.pagamento ? `<i class="f-pay">${PAG2[x.conta.pagamento]}</i>` : ""}</span>`}
+    </button>`).join("") || `<p class="vazio">Nenhuma mesa neste filtro.</p>`;
+}
+function abrirDrawer(m) {
+  MS.aberta = m; const x = estadoMesa(m);
+  MS.form = { servico: x.conta ? x.conta.com_servico !== false : true, pessoas: x.conta ? x.conta.pessoas || 1 : 1, pag: x.conta ? x.conta.pagamento : null, sure: false };
+  renderDrawer(); document.getElementById("mScrim").classList.add("show"); document.getElementById("mDr").classList.add("show");
+}
+function fecharDrawer() { document.getElementById("mScrim").classList.remove("show"); document.getElementById("mDr").classList.remove("show"); MS.aberta = null; }
+function agrupar(peds) {
+  const g = new Map(); peds.forEach((p) => (p.itens || []).forEach((i) => { const k = i.id + "|" + i.preco; const o = g.get(k) || { nome: i.nome, preco: +i.preco, qtd: 0 }; o.qtd += i.qtd; g.set(k, o); }));
+  return [...g.values()].sort((a, b) => b.preco * b.qtd - a.preco * a.qtd);
+}
+function renderDrawer(refresh) {
+  const D = document.getElementById("mDr"), x = estadoMesa(MS.aberta), f = MS.form;
+  const head = `<header class="mdh"><span class="mn big ${x.st}"><small>Mesa</small>${C.esc(nn(x.m))}</span><div><b>${STM[x.st]}</b><span>${x.desde ? "Aberta há " + dur(x.desde) : x.st === "fechada" ? "Fechada " + ago(x.fech.created_at) : "Sem pedidos abertos"}</span></div><button class="mx" data-x aria-label="Fechar">✕</button></header>`;
+  let body = "";
+  if (x.st === "livre") {
+    body = `<div class="mempty"><b>Mesa livre</b><p>Quando o cliente pedir pelo QR Code desta mesa, a comanda abre sozinha aqui.</p></div>`;
+  } else if (x.st === "fechada") {
+    const F = x.fech;
+    body = `<div class="mok"><span>✓</span><div><b>Conta fechada · ${C.brl(F.total)}</b>${PAG2[F.pagamento] || "Pagamento não informado"}${F.pessoas > 1 ? ` · ${F.pessoas} pessoas (${C.brl(F.total / F.pessoas)} cada)` : ""}</div></div>
+      <h4>Itens</h4><ul class="mitens">${(F.itens || []).map((i) => `<li><em>${i.qtd}×</em>${C.esc(i.nome)}<span>${C.brl(i.preco * i.qtd)}</span></li>`).join("")}</ul>
+      <div class="mtot"><div><span>Consumo</span><span>${C.brl(F.consumo)}</span></div><div><span>Serviço</span><span>${C.brl(F.servico)}</span></div><div class="t"><span>Total pago</span><span>${C.brl(F.total)}</span></div></div>
+      <div class="macts"><button class="btn btn-gold" data-liberar>Liberar mesa</button><button class="btn btn-ghost" data-print="f">Imprimir conta</button></div>`;
+  } else {
+    const it = agrupar(x.val), serv = f.servico ? Math.round(x.consumo * MS.tx) / 100 : 0, tot = x.consumo + serv;
+    const pend = x.val.filter((p) => p.status !== "entregue").length;
+    body = `${x.conta ? `<div class="mcall"><span>🔔</span><div><b>O cliente pediu a conta ${ago(x.conta.created_at)}</b>${x.conta.pagamento ? "Vai pagar com " + PAG2[x.conta.pagamento].toLowerCase() : "Forma de pagamento não escolhida"}${x.conta.pessoas > 1 ? ` · dividir por ${x.conta.pessoas}` : ""}</div></div>` : ""}
+      ${x.garcom ? `<div class="mcall bell"><span>🛎</span><div><b>Chamou o garçom ${ago(x.garcom.created_at)}</b><button class="lnk" data-atendi="${x.garcom.id}">Marcar como atendido</button></div></div>` : ""}
+      <h4>Pedidos</h4>
+      <div class="mpeds">${x.ped.map((p, i) => `<div class="mped ${p.status}"><div class="mpt"><b>Pedido ${i + 1}</b><span class="pst2 ${p.status}">${STL[p.status]}</span><time>${ago(p.created_at)}</time></div>
+        <ul class="mitens sm">${(p.itens || []).map((i) => `<li><em>${i.qtd}×</em>${C.esc(i.nome)}<span>${C.brl(i.preco * i.qtd)}</span></li>`).join("")}</ul></div>`).join("")}</div>
+      <h4>Conta</h4>
+      <ul class="mitens">${it.map((i) => `<li><em>${i.qtd}×</em>${C.esc(i.nome)}<span>${C.brl(i.preco * i.qtd)}</span></li>`).join("")}</ul>
+      <div class="mtot">
+        <div><span>Consumo</span><span>${C.brl(x.consumo)}</span></div>
+        ${MS.tx > 0 ? `<div><label class="switch sm"><input type="checkbox" data-serv ${f.servico ? "checked" : ""}> Serviço (${String(MS.tx).replace(".", ",")}%)</label><span>${C.brl(serv)}</span></div>` : ""}
+        <div class="t"><span>Total</span><span>${C.brl(tot)}</span></div>
+        <div><span>Dividir por</span><span class="mstep"><button data-pp="-1" ${f.pessoas <= 1 ? "disabled" : ""}>−</button><b>${f.pessoas}</b><button data-pp="1" ${f.pessoas >= 30 ? "disabled" : ""}>+</button>${f.pessoas > 1 ? `<small>${C.brl(tot / f.pessoas)} cada</small>` : ""}</span></div>
+      </div>
+      <h4>Pagamento</h4>
+      <div class="mpag">${Object.entries(PAG2).map(([k, n]) => `<button data-pg="${k}" class="${f.pag === k ? "on" : ""}">${n}</button>`).join("")}</div>
+      ${f.sure && pend ? `<p class="mwarn">${pend} pedido${pend > 1 ? "s ainda não foram entregues" : " ainda não foi entregue"}. Ao fechar, ${pend > 1 ? "eles ficam" : "ele fica"} como entregue${pend > 1 ? "s" : ""}.</p>` : ""}
+      <div class="macts"><button class="btn btn-gold" data-fechar>${f.sure && pend ? "Fechar mesmo assim" : `Fechar comanda · ${C.brl(tot)}`}</button><button class="btn btn-ghost" data-print="a">Imprimir conta</button></div>`;
+  }
+  const st = D.scrollTop; D.innerHTML = head + `<div class="mdb">${body}</div>`; if (refresh) D.scrollTop = st;
+  D.querySelector("[data-x]").onclick = fecharDrawer;
+  D.onclick = async (e) => {
+    const t = e.target;
+    if (t.closest("[data-pp]")) { f.pessoas = Math.min(30, Math.max(1, f.pessoas + +t.closest("[data-pp]").dataset.pp)); renderDrawer(true); }
+    else if (t.closest("[data-pg]")) { f.pag = t.closest("[data-pg]").dataset.pg; renderDrawer(true); }
+    else if (t.closest("[data-fechar]")) fecharComanda(t.closest("[data-fechar]"), x);
+    else if (t.closest("[data-liberar]")) liberar(t.closest("[data-liberar]"), x);
+    else if (t.closest("[data-print]")) imprimir(x, t.closest("[data-print]").dataset.print);
+    else if (t.closest("[data-atendi]")) { const b = t.closest("[data-atendi]"); b.disabled = true; await C.neon.from("chamados").update({ status: "atendido" }).eq("id", +b.dataset.atendi); loadMesas(); }
+  };
+  D.onchange = (e) => { if (e.target.matches("[data-serv]")) { f.servico = e.target.checked; renderDrawer(true); } };
+}
+async function fecharComanda(btn, x) {
+  const f = MS.form, pend = x.val.filter((p) => p.status !== "entregue").length;
+  if (!f.pag) { C.toast("Escolha a forma de pagamento.", true); document.querySelector(".mpag").animate([{ transform: "translateX(0)" }, { transform: "translateX(-6px)" }, { transform: "translateX(6px)" }, { transform: "translateX(0)" }], { duration: 300 }); return; }
+  if (pend && !f.sure) { f.sure = true; renderDrawer(true); return; }
+  btn.disabled = true; btn.textContent = "Fechando…";
+  const { data, error } = await C.neon.rpc("fechar_comanda", { p_mesa: x.m, p_pagamento: f.pag, p_servico: !!f.servico, p_pessoas: f.pessoas });
+  if (error) { C.toast("Não foi possível fechar: " + error.message, true); btn.disabled = false; renderDrawer(true); return; }
+  C.toast(`Mesa ${nn(x.m)} fechada · ${C.brl(data.total)}. Agora é só liberar quando o cliente sair.`);
+  await loadMesas(); if (MS.aberta) renderDrawer(); pollPedidos();
+}
+async function liberar(btn, x) {
+  btn.disabled = true; btn.textContent = "Liberando…";
+  const { error } = await C.neon.rpc("liberar_mesa", { p_mesa: x.m });
+  if (error) { C.toast("Não foi possível liberar: " + error.message, true); btn.disabled = false; btn.textContent = "Liberar mesa"; return; }
+  C.toast(`Mesa ${nn(x.m)} liberada. Pronta para o próximo cliente.`);
+  fecharDrawer(); loadMesas();
+}
+function imprimir(x, modo) {
+  const f = MS.form, F = modo === "f" ? x.fech : null;
+  const itens = F ? F.itens : agrupar(x.val), cons = F ? +F.consumo : x.consumo, serv = F ? +F.servico : f.servico ? Math.round(x.consumo * MS.tx) / 100 : 0, tot = cons + serv, pes = F ? F.pessoas : f.pessoas, pag = F ? F.pagamento : f.pag;
+  let el = document.getElementById("recibo"); if (!el) { el = document.createElement("div"); el.id = "recibo"; document.body.appendChild(el); }
+  el.innerHTML = `<h1>Katsuya Sushi</h1><p class="c">Mesa ${C.esc(nn(x.m))} · ${new Date().toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}</p><hr>
+    <table>${itens.map((i) => `<tr><td>${i.qtd}× ${C.esc(i.nome)}</td><td>${C.brl(i.preco * i.qtd)}</td></tr>`).join("")}</table><hr>
+    <table><tr><td>Consumo</td><td>${C.brl(cons)}</td></tr>${serv ? `<tr><td>Serviço (opcional)</td><td>${C.brl(serv)}</td></tr>` : ""}<tr class="t"><td>Total</td><td>${C.brl(tot)}</td></tr>
+    ${pes > 1 ? `<tr><td>Por pessoa (${pes})</td><td>${C.brl(tot / pes)}</td></tr>` : ""}${pag ? `<tr><td>Pagamento</td><td>${PAG2[pag]}</td></tr>` : ""}</table><hr><p class="c">${F ? "Conta paga. " : ""}Obrigado pela visita!</p>`;
+  document.body.classList.add("pr-recibo"); setTimeout(() => { print(); document.body.classList.remove("pr-recibo"); }, 60);
 }
